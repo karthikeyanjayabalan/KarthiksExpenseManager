@@ -1,16 +1,20 @@
 // Pure data logic. Every synced item is a record: {id, type, updatedAt, deleted?, ...}.
+// Built-in categories; more can be added, and unused ones hidden, with category records.
 export const CATEGORIES = ['Food', 'Groceries', 'Transport', 'Housing', 'Bills', 'Health', 'Shopping', 'Entertainment', 'Travel', 'Other',
   'Utility', 'Restaurant', 'School', 'Subscription', 'Car'];
 
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const isCents = n => Number.isSafeInteger(n) && n > 0;
+const isName = s => typeof s === 'string' && s.trim() !== '' && s.length <= 100;
 
 export function validRecord(r) {
   if (!r || typeof r.id !== 'string' || !Number.isFinite(r.updatedAt)) return false;
   if (r.deleted) return true;
-  if (r.type === 'expense') return isCents(r.cents) && isDate(r.date) && CATEGORIES.includes(r.category) && typeof r.note === 'string' && ['undefined', 'string'].includes(typeof r.sub);
-  if (r.type === 'budget') return isCents(r.cents) && CATEGORIES.includes(r.category);
-  if (r.type === 'monthly') return CATEGORIES.includes(r.category) && typeof r.sub === 'string';
+  if (r.type === 'expense') return isCents(r.cents) && isDate(r.date) && isName(r.category) && typeof r.note === 'string' && ['undefined', 'string'].includes(typeof r.sub);
+  if (r.type === 'budget') return isCents(r.cents) && isName(r.category);
+  if (r.type === 'monthly') return isName(r.category) && typeof r.sub === 'string';
+  if (r.type === 'category') return isName(r.name) && ['undefined', 'boolean'].includes(typeof r.hidden);
+  if (r.type === 'sub') return isName(r.category) && isName(r.name);
   if (r.type === 'currency') return /^[A-Z]{3}$/.test(r.value);
   return false;
 }
@@ -26,6 +30,35 @@ export function parseData(text) {
 export function serialize(records) {
   const sorted = Object.values(records).sort((a, b) => (a.id < b.id ? -1 : 1));
   return JSON.stringify({ version: 1, records: sorted }, null, 1);
+}
+
+/* ---------- categories and subcategories ---------- */
+export const categoryId = name => `category:${name.toLowerCase()}`;
+export const subId = (category, name) => `sub:${category.toLowerCase()}:${name.toLowerCase()}`;
+const liveOf = (records, type) => Object.values(records).filter(r => r.type === type && !r.deleted);
+
+// Every category to offer, by name: built-in and added ones unless hidden, plus any that have expenses.
+export function categoryList(records) {
+  const names = new Map(CATEGORIES.map(c => [c.toLowerCase(), c]));
+  for (const r of liveOf(records, 'category')) {
+    if (r.hidden) names.delete(r.name.toLowerCase());
+    else names.set(r.name.toLowerCase(), r.name);
+  }
+  for (const e of liveOf(records, 'expense')) if (!names.has(e.category.toLowerCase())) names.set(e.category.toLowerCase(), e.category);
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
+}
+
+// A category's subcategories: added ones and ones used by expenses, with how often each is used.
+export function subList(records, category) {
+  const subs = new Map();
+  const entry = name => {
+    const key = name.toLowerCase();
+    if (!subs.has(key)) subs.set(key, { name, count: 0, saved: false });
+    return subs.get(key);
+  };
+  for (const r of liveOf(records, 'sub')) if (r.category === category) entry(r.name).saved = true;
+  for (const e of liveOf(records, 'expense')) if (e.category === category && e.sub) entry(e.sub).count++;
+  return [...subs.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // Monthly items are expenses expected every month, identified by category and subcategory.

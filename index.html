@@ -21,6 +21,7 @@
 <nav class="tabs" aria-label="Sections"><div class="views">
   <button id="tab-expenses" type="button">Expenses</button>
   <button id="tab-dashboard" type="button">Dashboard</button>
+  <button id="tab-manage" type="button">Categories</button>
 </div></nav>
 <main>
   <p id="print-title" class="print-only"></p>
@@ -60,6 +61,17 @@
     <p id="chart-hint" class="muted">Select a category to see its subcategories.</p>
     <div id="chart" class="chart"></div>
     <div id="tip" class="tip" hidden></div>
+  </section>
+  <section id="manage" class="manage" aria-label="Categories" hidden>
+    <h2>Categories and subcategories</h2>
+    <p class="muted">Add your own. A category or subcategory can be removed only while no expense uses it.</p>
+    <form id="add-category" class="add-row" novalidate>
+      <label class="sr" for="new-category">New category name</label>
+      <input id="new-category" name="name" placeholder="New category" maxlength="40" autocomplete="off">
+      <button class="primary" type="submit">Add category</button>
+    </form>
+    <p id="category-error" class="error" role="alert"></p>
+    <div id="category-list"></div>
   </section>
 </main>
 

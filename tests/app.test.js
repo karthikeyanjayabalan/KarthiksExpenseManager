@@ -125,3 +125,23 @@ test('breakdownCsv lists each category total, then its subcategories', async () 
     'Food,No subcategory,1.00,AED,10.0,1',
   ]);
 });
+
+test('categoryList adds, hides and keeps used categories; subList merges added and used subcategories', async () => {
+  const { categoryList, subList, categoryId, subId } = await import('../js/core.js');
+  let r = {};
+  r = put(r, { id: categoryId('Kids'), type: 'category', name: 'Kids' });
+  r = put(r, { id: categoryId('Food'), type: 'category', name: 'Food', hidden: true });
+  r = put(r, { id: categoryId('Car'), type: 'category', name: 'Car', hidden: true });
+  r = put(r, { id: 'e1', type: 'expense', cents: 100, category: 'Car', sub: 'Fuel', date: '2026-12-01', note: '' });
+  r = put(r, { id: 'e2', type: 'expense', cents: 100, category: 'Car', sub: 'fuel', date: '2026-12-02', note: '' });
+  r = put(r, { id: subId('Car', 'Wash'), type: 'sub', category: 'Car', name: 'Wash' });
+  r = put(r, { id: subId('Car', 'Tyres'), type: 'sub', category: 'Car', name: 'Tyres' });
+  r = put(r, { id: subId('Car', 'Tyres'), type: 'sub', deleted: true });
+  const list = categoryList(r);
+  assert.ok(list.includes('Kids') && list.includes('Car'), 'added and used categories are listed');
+  assert.ok(!list.includes('Food'), 'hidden unused category is not listed');
+  assert.deepEqual(list, [...list].sort((a, b) => a.localeCompare(b)));
+  assert.deepEqual(subList(r, 'Car'), [{ name: 'Fuel', count: 2, saved: false }, { name: 'Wash', count: 0, saved: true }]);
+  // A synced file with the new record types and a custom category on an expense still loads.
+  assert.equal(Object.keys(parseData(serialize(r))).length, Object.keys(r).length);
+});

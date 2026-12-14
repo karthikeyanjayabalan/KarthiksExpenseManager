@@ -1,4 +1,4 @@
-import { CATEGORIES, breakdown, breakdownCsv, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, toCsv } from './core.js';
+import { breakdown, breakdownCsv, categoryId, categoryList, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, subId, subList, toCsv } from './core.js';
 import { checkRepo, syncOnce } from './sync.js';
 
 const DATA_KEY = 'karthik-expenses:data';
@@ -12,7 +12,7 @@ let github = JSON.parse(localStorage.getItem(GITHUB_KEY) ?? 'null');
 let month = localDate().slice(0, 7);
 let showAll = true; // open on the all-time total
 let editing = null;
-let tab = localStorage.getItem(TAB_KEY) === 'dashboard' ? 'dashboard' : 'expenses';
+let tab = ['dashboard', 'manage'].includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : 'expenses';
 const opened = new Set(); // dashboard categories showing their subcategories
 let printing = false; // a printout shows every category opened
 
@@ -174,12 +174,15 @@ function render() {
   const items = expenses().filter(e => showAll || e.date.startsWith(month));
   const total = sum(items);
   const dash = tab === 'dashboard';
-  $('#tab-expenses').setAttribute('aria-pressed', !dash);
-  $('#tab-dashboard').setAttribute('aria-pressed', dash);
-  $('.entries').hidden = dash;
+  for (const t of ['expenses', 'dashboard', 'manage']) $(`#tab-${t}`).setAttribute('aria-pressed', tab === t);
+  document.querySelector('main').dataset.tab = tab;
+  $('.overview').hidden = tab === 'manage';
+  $('.entries').hidden = tab !== 'expenses';
   $('#overview-cats').hidden = dash;
   $('#dashboard').hidden = !dash;
+  $('#manage').hidden = tab !== 'manage';
   if (dash) renderDashboard(items, total);
+  if (tab === 'manage') renderManage();
   $('#month').textContent = asDate(month).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   $('#total').textContent = money(total);
   $('#view-all').setAttribute('aria-pressed', showAll);
@@ -187,7 +190,7 @@ function render() {
   $('#month-nav').hidden = showAll;
   $('#total-label').textContent = showAll ? 'Total spent' : 'Spent this month';
 
-  const cats = CATEGORIES
+  const cats = categoryList(records)
     .map(name => ({ name, spent: sum(items.filter(e => e.category === name)), budget: showAll ? 0 : budgetFor(name) })) // budgets are monthly
     .filter(c => c.spent || c.budget)
     .sort((a, b) => b.spent - a.spent);
@@ -236,13 +239,13 @@ function showTab(name) {
 }
 $('#tab-expenses').onclick = () => showTab('expenses');
 $('#tab-dashboard').onclick = () => showTab('dashboard');
+$('#tab-manage').onclick = () => showTab('manage');
 $('#view-all').onclick = () => { showAll = true; render(); };
 $('#view-month').onclick = () => { showAll = false; render(); };
 
 /* ---------- expense form ---------- */
 const form = $('#expense-form');
 const field = form.elements;
-field.category.append(...CATEGORIES.map(c => new Option(c)));
 
 let wasMonthly = false;
 function isMonthly(category, sub) {
@@ -250,10 +253,9 @@ function isMonthly(category, sub) {
   return !!r && !r.deleted;
 }
 
-// Suggest the subcategories already used in the chosen category.
+// Suggest the chosen category's subcategories, added or already used.
 function suggestSubs() {
-  const used = new Set(expenses().filter(e => e.sub && e.category === field.category.value).map(e => e.sub));
-  $('#subs').replaceChildren(...[...used].sort().map(s => new Option(s)));
+  $('#subs').replaceChildren(...subList(records, field.category.value).map(s => new Option(s.name)));
 }
 field.category.onchange = suggestSubs;
 
@@ -267,6 +269,7 @@ function openExpense(e = null, draft = null) {
   $('#amount-currency').textContent = `(${currency()})`;
   $('#delete').hidden = !e;
   $('#save-new').hidden = !e;
+  field.category.replaceChildren(...categoryList(records).map(c => new Option(c)));
   const today = localDate();
   field.date.value = from?.date ?? (showAll || today.startsWith(month) ? today : `${month}-01`);
   if (from) {
@@ -317,22 +320,104 @@ $('#delete').onclick = () => {
   $('#expense-dialog').close();
 };
 
+/* ---------- categories page ---------- */
+const openCats = new Set(); // categories showing their subcategories
+const cleanName = text => text.trim().replace(/\s+/g, ' ');
+
+function renderManage() {
+  const list = categoryList(records);
+  const counts = new Map();
+  for (const e of expenses()) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
+  $('#category-list').replaceChildren(...list.map(name => {
+    const used = counts.get(name) ?? 0;
+    const subs = subList(records, name);
+    const box = el('details', 'cat-card');
+    box.open = openCats.has(name);
+    box.ontoggle = () => { box.open ? openCats.add(name) : openCats.delete(name); };
+    box.append(el('summary', '', el('span', 'cat-name', name),
+      el('span', 'muted', `${plural(used, 'expense')} · ${plural(subs.length, 'subcategory', 'subcategories')}`)));
+
+    const rows = subs.map(s => {
+      const row = el('div', 'sub-item', el('span', '', s.name), el('span', 'muted', plural(s.count, 'expense')));
+      if (!s.count) row.append(removeButton(`Remove ${s.name}`, () => commit({ id: subId(name, s.name), type: 'sub', deleted: true })));
+      return row;
+    });
+    if (!rows.length) rows.push(el('p', 'muted', 'No subcategories yet.'));
+
+    const input = el('input');
+    input.placeholder = 'New subcategory';
+    input.maxLength = 40;
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', `New subcategory in ${name}`);
+    const error = el('p', 'error');
+    error.setAttribute('role', 'alert');
+    const add = el('form', 'add-row', input, el('button', '', 'Add'));
+    add.noValidate = true;
+    add.onsubmit = ev => {
+      ev.preventDefault();
+      const sub = cleanName(input.value);
+      if (!sub) { error.textContent = 'Type a name first.'; input.focus(); return; }
+      const same = subs.find(s => s.name.toLowerCase() === sub.toLowerCase());
+      if (same) { error.textContent = `${name} already has ${same.name}.`; input.focus(); return; }
+      openCats.add(name);
+      commit({ id: subId(name, sub), type: 'sub', category: name, name: sub });
+      $(`#category-list details[data-name="${CSS.escape(name)}"] input`)?.focus();
+    };
+    const body = el('div', 'cat-body', ...rows, add, error);
+    if (!used) {
+      body.append(removeButton(`Remove the ${name} category`, () => {
+        if (!confirm(`Remove the ${name} category on all your devices?`)) return;
+        const changes = [{ id: categoryId(name), type: 'category', name, hidden: true }];
+        if (budgetFor(name)) changes.push({ id: `budget:${name}`, type: 'budget', deleted: true });
+        commit(...changes);
+      }, 'Remove category'));
+    }
+    box.dataset.name = name;
+    box.append(body);
+    return box;
+  }));
+}
+
+function removeButton(label, action, text = 'Remove') {
+  const b = el('button', 'danger quiet', text);
+  b.type = 'button';
+  b.setAttribute('aria-label', label);
+  b.onclick = action;
+  return b;
+}
+
+$('#add-category').onsubmit = ev => {
+  ev.preventDefault();
+  const input = $('#new-category');
+  const error = $('#category-error');
+  const name = cleanName(input.value);
+  if (!name) { error.textContent = 'Type a name first.'; input.focus(); return; }
+  const same = categoryList(records).find(c => c.toLowerCase() === name.toLowerCase());
+  if (same) { error.textContent = `${same} is already a category.`; input.focus(); return; }
+  error.textContent = '';
+  input.value = '';
+  openCats.add(name);
+  commit({ id: categoryId(name), type: 'category', name });
+};
+
 /* ---------- settings ---------- */
 const prefs = $('#prefs-form');
 const gh = $('#github-form');
 const codes = Intl.supportedValuesOf?.('currency') ?? ['USD', 'EUR', 'GBP', 'INR', 'AUD', 'CAD', 'SGD', 'AED', 'JPY'];
 prefs.elements.currency.append(...codes.map(c => new Option(c)));
-$('#budgets').append(...CATEGORIES.map(c => {
-  const input = el('input');
-  input.name = `budget:${c}`;
-  input.inputMode = 'decimal';
-  input.autocomplete = 'off';
-  return el('label', '', c, input);
-}));
+let budgetCats = [];
 
 $('#open-settings').onclick = () => {
   prefs.elements.currency.value = currency();
-  for (const c of CATEGORIES) prefs.elements[`budget:${c}`].value = budgetFor(c) ? (budgetFor(c) / 100).toFixed(2) : '';
+  budgetCats = categoryList(records);
+  $('#budgets').replaceChildren(...budgetCats.map(c => {
+    const input = el('input');
+    input.name = `budget:${c}`;
+    input.inputMode = 'decimal';
+    input.autocomplete = 'off';
+    input.value = budgetFor(c) ? (budgetFor(c) / 100).toFixed(2) : '';
+    return el('label', '', c, input);
+  }));
   gh.elements.repo.value = github?.repo ?? '';
   gh.elements.token.value = '';
   gh.elements.token.placeholder = github ? 'Saved. Paste a new one to replace it' : '';
@@ -345,7 +430,7 @@ prefs.onsubmit = ev => {
   const changes = [];
   const code = prefs.elements.currency.value;
   if (code !== currency()) changes.push({ id: 'currency', type: 'currency', value: code });
-  for (const c of CATEGORIES) {
+  for (const c of budgetCats) {
     const id = `budget:${c}`;
     const text = prefs.elements[id].value.trim();
     const cents = text ? parseAmount(text) : 0;

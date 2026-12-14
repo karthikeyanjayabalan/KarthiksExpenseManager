@@ -43,7 +43,24 @@ main { max-width: 1080px; margin: auto; padding: .5rem 1rem 2rem; display: grid;
 .fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
 
 .tabs { max-width: 1080px; margin: auto; padding: 0 1rem; }
-.tabs .views { max-width: 360px; margin: 0 0 .25rem; }
+.tabs .views { max-width: 480px; margin: 0 0 .25rem; grid-template-columns: repeat(3, 1fr); }
+
+.manage { min-width: 0; max-width: 720px; display: grid; gap: .75rem; align-content: start; }
+.add-row { display: flex; gap: .5rem; }
+.add-row input { flex: 1; min-width: 0; }
+.cat-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.cat-card + .cat-card { margin-top: .5rem; }
+.cat-card summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; padding: .8rem 1rem; cursor: pointer; min-height: 44px; }
+.cat-card summary::before { content: '›'; color: var(--muted); transition: transform .15s; }
+.cat-card[open] summary::before { transform: rotate(90deg); }
+.cat-card summary::-webkit-details-marker { display: none; }
+.cat-name { font-weight: 600; margin-right: auto; }
+.cat-body { display: grid; gap: .25rem; padding: 0 1rem 1rem; }
+.cat-body .add-row { margin-top: .5rem; }
+.cat-body > .danger { justify-self: start; margin-top: .25rem; }
+.sub-item { display: flex; align-items: center; gap: .75rem; border-bottom: 1px solid var(--line); min-height: 44px; }
+.sub-item > span:first-child { margin-right: auto; overflow-wrap: anywhere; }
+.sub-item .danger { padding: .3rem .5rem; }
 
 .dashboard { min-width: 0; }
 .chart-head { display: flex; align-items: center; gap: .5rem; margin: 1.5rem 0 .25rem; }
@@ -100,7 +117,7 @@ dialog .check input { width: 20px; min-height: 20px; margin: 0; accent-color: va
 .grow { flex: 1; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 
-@media (min-width: 800px) { main { grid-template-columns: 360px 1fr; gap: 2rem; } }
+@media (min-width: 800px) { main { grid-template-columns: 360px 1fr; gap: 2rem; } main[data-tab=manage] { grid-template-columns: 1fr; } }
 @media (max-width: 480px) {
   #expense-form .actions { display: grid; grid-template-columns: 1fr 1fr; }
   #expense-form .grow { display: none; }
