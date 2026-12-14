@@ -1,8 +1,9 @@
-import { CATEGORIES, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, toCsv } from './core.js';
+import { CATEGORIES, breakdown, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, toCsv } from './core.js';
 import { checkRepo, syncOnce } from './sync.js';
 
 const DATA_KEY = 'karthik-expenses:data';
 const GITHUB_KEY = 'karthik-expenses:github';
+const TAB_KEY = 'karthik-expenses:tab';
 const $ = s => document.querySelector(s);
 
 const stored = localStorage.getItem(DATA_KEY);
@@ -11,6 +12,8 @@ let github = JSON.parse(localStorage.getItem(GITHUB_KEY) ?? 'null');
 let month = localDate().slice(0, 7);
 let showAll = true; // open on the all-time total
 let editing = null;
+let tab = localStorage.getItem(TAB_KEY) === 'dashboard' ? 'dashboard' : 'expenses';
+const opened = new Set(); // dashboard categories showing their subcategories
 
 function localDate(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -75,9 +78,85 @@ function todoRow(item) {
   return row;
 }
 
+/* ---------- dashboard ---------- */
+const share = (part, whole) => {
+  const p = part / whole * 100;
+  return p >= 1 || !p ? `${Math.round(p)}%` : '<1%';
+};
+const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+
+function tile(label, value, detail = '') {
+  value = value.replace(/\u00a0/g, ' '); // let a narrow tile wrap between the currency code and the number
+  return el('div', 'tile', el('p', 'label', label), el('p', 'tile-value', value), el('p', 'muted', detail));
+}
+
+function barRow(className, name, cents, max, describe) {
+  const fill = el('div', 'bar');
+  fill.style.width = `${Math.max(0.5, cents / max * 100)}%`;
+  const row = el(className === 'sub-row' ? 'div' : 'button', `bar-row ${className}`,
+    el('span', 'bar-name', name), el('div', 'bar-track', fill), el('span', 'amount', money(cents)));
+  row.dataset.tip = describe;
+  return row;
+}
+
+function renderDashboard(items, total) {
+  const cats = breakdown(items);
+  const top = cats[0];
+  const biggest = items.reduce((a, e) => (!a || e.cents > a.cents ? e : a), null);
+  $('#tiles').replaceChildren(
+    tile('Expenses', String(items.length), plural(cats.length, 'category', 'categories')),
+    tile('Average expense', items.length ? money(Math.round(total / items.length)) : '—'),
+    tile('Top category', top?.name ?? '—', top ? `${share(top.cents, total)} of spending` : ''),
+    tile('Biggest expense', biggest ? money(biggest.cents) : '—', biggest ? biggest.sub || biggest.note || biggest.category : ''),
+  );
+  const max = Math.max(1, ...cats.map(c => c.cents));
+  $('#chart').replaceChildren(...cats.flatMap(c => {
+    const open = opened.has(c.name);
+    const row = barRow('cat-bar', c.name, c.cents, max,
+      `${c.name}: ${money(c.cents)}, ${share(c.cents, total)} of spending, ${plural(c.count, 'expense')}`);
+    row.type = 'button';
+    row.setAttribute('aria-expanded', open);
+    row.setAttribute('aria-label', row.dataset.tip);
+    row.onclick = () => { open ? opened.delete(c.name) : opened.add(c.name); render(); };
+    if (!open) return [row];
+    const subMax = Math.max(1, ...c.subs.map(s => s.cents));
+    const detail = el('div', 'subs',
+      el('p', 'muted', `${share(c.cents, total)} of spending · ${plural(c.count, 'expense')} · average ${money(Math.round(c.cents / c.count))}`),
+      ...c.subs.map(s => {
+        const name = s.name || 'No subcategory';
+        const r = barRow('sub-row', name, s.cents, subMax, `${name}: ${money(s.cents)}, ${share(s.cents, c.cents)} of ${c.name}, ${plural(s.count, 'expense')}`);
+        r.append(el('span', 'sub-share muted', `${share(s.cents, c.cents)} · ${plural(s.count, 'expense')}`));
+        return r;
+      }));
+    return [row, detail];
+  }));
+  $('#chart-hint').hidden = !cats.length;
+  if (!cats.length) $('#chart').append(el('p', 'empty', 'Nothing spent in this period.'));
+}
+
+// Hover details for a mouse; touch and keyboard get the same text from the expanded row and its label.
+const tip = $('#tip');
+$('#chart').addEventListener('pointermove', ev => {
+  const row = ev.pointerType === 'mouse' && ev.target.closest('[data-tip]');
+  if (!row) { tip.hidden = true; return; }
+  tip.textContent = row.dataset.tip;
+  tip.hidden = false;
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  const y = ev.clientY + 18 + tip.offsetHeight > innerHeight ? ev.clientY - tip.offsetHeight - 10 : ev.clientY + 18;
+  tip.style.transform = `translate(${x}px, ${y}px)`;
+});
+$('#chart').addEventListener('pointerleave', () => { tip.hidden = true; });
+
 function render() {
   const items = expenses().filter(e => showAll || e.date.startsWith(month));
   const total = sum(items);
+  const dash = tab === 'dashboard';
+  $('#tab-expenses').setAttribute('aria-pressed', !dash);
+  $('#tab-dashboard').setAttribute('aria-pressed', dash);
+  $('.entries').hidden = dash;
+  $('#overview-cats').hidden = dash;
+  $('#dashboard').hidden = !dash;
+  if (dash) renderDashboard(items, total);
   $('#month').textContent = asDate(month).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   $('#total').textContent = money(total);
   $('#view-all').setAttribute('aria-pressed', showAll);
@@ -127,6 +206,13 @@ function shiftMonth(by) {
 $('#prev').onclick = () => shiftMonth(-1);
 $('#next').onclick = () => shiftMonth(1);
 $('#search').oninput = render;
+function showTab(name) {
+  tab = name;
+  localStorage.setItem(TAB_KEY, name);
+  render();
+}
+$('#tab-expenses').onclick = () => showTab('expenses');
+$('#tab-dashboard').onclick = () => showTab('dashboard');
 $('#view-all').onclick = () => { showAll = true; render(); };
 $('#view-month').onclick = () => { showAll = false; render(); };
 

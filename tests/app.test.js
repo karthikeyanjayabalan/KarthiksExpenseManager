@@ -102,3 +102,12 @@ test('monthly items show only in the current month until recorded', () => {
 test('CSV escapes quotes and formulas', () => {
   assert.ok(toCsv([expense('a', '=1+"2"')], 'USD').endsWith(`"'=1+""2"""`));
 });
+
+test('breakdown groups by category and subcategory, largest first', async () => {
+  const { breakdown } = await import('../js/core.js');
+  const e = (cents, category, sub) => ({ cents, category, sub });
+  const out = breakdown([e(500, 'Food', 'Lunch'), e(300, 'Food', 'lunch'), e(100, 'Food'), e(2000, 'Car', 'Fuel')]);
+  assert.deepEqual(out.map(c => [c.name, c.cents, c.count]), [['Car', 2000, 1], ['Food', 900, 3]]);
+  assert.deepEqual(out[1].subs.map(s => [s.name, s.cents, s.count]), [['Lunch', 800, 2], ['', 100, 1]]);
+  assert.deepEqual(breakdown([]), []);
+});

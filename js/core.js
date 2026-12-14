@@ -76,3 +76,21 @@ export function toCsv(expenses, currency) {
   const rows = expenses.map(e => [e.date, e.category, e.sub ?? '', (e.cents / 100).toFixed(2), currency, e.note]);
   return [['Date', 'Category', 'Subcategory', 'Amount', 'Currency', 'Note'], ...rows].map(r => r.map(cell).join(',')).join('\r\n');
 }
+
+// Spending per category, largest first, each split into its subcategories.
+export function breakdown(expenses) {
+  const cats = new Map();
+  for (const e of expenses) {
+    const c = cats.get(e.category) ?? { name: e.category, cents: 0, count: 0, subs: new Map() };
+    c.cents += e.cents;
+    c.count++;
+    const key = e.sub ?? '';
+    const s = c.subs.get(key.toLowerCase()) ?? { name: key, cents: 0, count: 0 };
+    s.cents += e.cents;
+    s.count++;
+    c.subs.set(key.toLowerCase(), s);
+    cats.set(e.category, c);
+  }
+  const bySize = (a, b) => b.cents - a.cents || a.name.localeCompare(b.name);
+  return [...cats.values()].map(c => ({ ...c, subs: [...c.subs.values()].sort(bySize) })).sort(bySize);
+}

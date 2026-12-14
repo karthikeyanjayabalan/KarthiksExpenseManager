@@ -18,6 +18,10 @@
   <button id="sync" class="quiet" type="button" aria-live="polite">Not connected</button>
   <button id="open-settings" class="quiet" type="button">Settings</button>
 </header>
+<nav class="tabs" aria-label="Sections"><div class="views">
+  <button id="tab-expenses" type="button">Expenses</button>
+  <button id="tab-dashboard" type="button">Dashboard</button>
+</div></nav>
 <main>
   <section class="overview" aria-label="Overview">
     <div class="views" role="group" aria-label="Period">
@@ -32,8 +36,10 @@
     <p id="total-label" class="label"></p>
     <p id="total" class="total"></p>
     <p id="budget-line" class="muted"></p>
-    <h3>By category</h3>
-    <div id="categories"></div>
+    <div id="overview-cats">
+      <h3>By category</h3>
+      <div id="categories"></div>
+    </div>
   </section>
   <section class="entries" aria-label="Expenses">
     <div class="entries-head">
@@ -42,6 +48,13 @@
       <button id="add" class="primary" type="button">Add expense</button>
     </div>
     <div id="list"></div>
+  </section>
+  <section id="dashboard" class="dashboard" aria-label="Dashboard" hidden>
+    <div id="tiles" class="tiles"></div>
+    <h3>Spending by category</h3>
+    <p id="chart-hint" class="muted">Select a category to see its subcategories.</p>
+    <div id="chart" class="chart"></div>
+    <div id="tip" class="tip" hidden></div>
   </section>
 </main>
 
