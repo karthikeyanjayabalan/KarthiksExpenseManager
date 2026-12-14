@@ -10,6 +10,7 @@ export function validRecord(r) {
   if (r.deleted) return true;
   if (r.type === 'expense') return isCents(r.cents) && isDate(r.date) && CATEGORIES.includes(r.category) && typeof r.note === 'string' && ['undefined', 'string'].includes(typeof r.sub);
   if (r.type === 'budget') return isCents(r.cents) && CATEGORIES.includes(r.category);
+  if (r.type === 'monthly') return CATEGORIES.includes(r.category) && typeof r.sub === 'string';
   if (r.type === 'currency') return /^[A-Z]{3}$/.test(r.value);
   return false;
 }
@@ -25,6 +26,18 @@ export function parseData(text) {
 export function serialize(records) {
   const sorted = Object.values(records).sort((a, b) => (a.id < b.id ? -1 : 1));
   return JSON.stringify({ version: 1, records: sorted }, null, 1);
+}
+
+// Monthly items are expenses expected every month, identified by category and subcategory.
+export const monthlyId = (category, sub = '') => `monthly:${category}:${sub.toLowerCase()}`;
+
+// Items not yet recorded in the given month. Only the current month has any.
+export function stillToAdd(records, month, currentMonth) {
+  if (month !== currentMonth) return [];
+  const live = Object.values(records).filter(r => !r.deleted);
+  const done = new Set(live.filter(r => r.type === 'expense' && r.date.startsWith(month)).map(e => monthlyId(e.category, e.sub)));
+  return live.filter(r => r.type === 'monthly' && !done.has(r.id))
+    .sort((a, b) => a.category.localeCompare(b.category) || a.sub.localeCompare(b.sub));
 }
 
 // Newest edit wins per record; ties resolve the same way on every device.

@@ -1,4 +1,4 @@
-import { CATEGORIES, merge, parseAmount, parseData, put, serialize, toCsv } from './core.js';
+import { CATEGORIES, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, toCsv } from './core.js';
 import { checkRepo, syncOnce } from './sync.js';
 
 const DATA_KEY = 'karthik-expenses:data';
@@ -66,6 +66,15 @@ function entryRow(e) {
   return row;
 }
 
+function todoRow(item) {
+  const label = el('span', '', item.sub || item.category);
+  if (item.sub) label.append(el('small', '', item.category));
+  const row = el('button', 'entry todo', label, el('span', 'amount', money(0)));
+  row.type = 'button';
+  row.onclick = () => openExpense(null, { ...item, date: `${month}-01` });
+  return row;
+}
+
 function render() {
   const items = expenses().filter(e => showAll || e.date.startsWith(month));
   const total = sum(items);
@@ -102,7 +111,12 @@ function render() {
       el('span', 'amount', money(sum(list)))),
     ...list.map(entryRow),
   ]));
-  if (!days.size) $('#list').append(el('p', 'empty', q ? 'No matching expenses.' : 'No expenses here yet. Select Add expense to record one.'));
+  const todo = showAll ? [] : stillToAdd(records, month, localDate().slice(0, 7))
+    .filter(t => `${t.category} ${t.sub}`.toLowerCase().includes(q));
+  if (todo.length) {
+    $('#list').prepend(el('h3', 'day', el('span', '', 'Still to add this month'), el('span', '', `${todo.length} left`)), ...todo.map(todoRow));
+  }
+  if (!days.size && !todo.length) $('#list').append(el('p', 'empty', q ? 'No matching expenses.' : 'No expenses here yet. Select Add expense to record one.'));
 }
 
 function shiftMonth(by) {
@@ -121,6 +135,12 @@ const form = $('#expense-form');
 const field = form.elements;
 field.category.append(...CATEGORIES.map(c => new Option(c)));
 
+let wasMonthly = false;
+function isMonthly(category, sub) {
+  const r = records[monthlyId(category, sub)];
+  return !!r && !r.deleted;
+}
+
 // Suggest the subcategories already used in the chosen category.
 function suggestSubs() {
   const used = new Set(expenses().filter(e => e.sub && e.category === field.category.value).map(e => e.sub));
@@ -128,8 +148,10 @@ function suggestSubs() {
 }
 field.category.onchange = suggestSubs;
 
-function openExpense(e = null) {
+// e is an expense to edit; draft prefills a new one.
+function openExpense(e = null, draft = null) {
   editing = e;
+  const from = e ?? draft;
   form.reset();
   form.querySelector('.error').textContent = '';
   $('#expense-title').textContent = e ? 'Edit expense' : 'Add expense';
@@ -137,13 +159,17 @@ function openExpense(e = null) {
   $('#delete').hidden = !e;
   $('#save-new').hidden = !e;
   const today = localDate();
-  field.date.value = e?.date ?? (showAll || today.startsWith(month) ? today : `${month}-01`);
+  field.date.value = from?.date ?? (showAll || today.startsWith(month) ? today : `${month}-01`);
+  if (from) {
+    field.category.value = from.category;
+    field.sub.value = from.sub ?? '';
+  }
   if (e) {
     field.amount.value = (e.cents / 100).toFixed(2);
-    field.category.value = e.category;
-    field.sub.value = e.sub ?? '';
     field.note.value = e.note;
   }
+  wasMonthly = !!from && isMonthly(from.category, from.sub);
+  field.monthly.checked = wasMonthly;
   suggestSubs();
   $('#expense-dialog').showModal();
   if (!e) field.amount.focus();
@@ -157,10 +183,17 @@ function saveExpense(original) {
   const date = field.date.value;
   if (!cents) { error.textContent = 'Enter an amount above zero, such as 12.50.'; field.amount.focus(); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { error.textContent = 'Choose a date.'; field.date.focus(); return; }
+  const category = field.category.value;
+  const sub = field.sub.value.trim();
+  const changes = [];
+  if (field.monthly.checked !== wasMonthly) { // only when the box was changed
+    const item = { id: monthlyId(category, sub), type: 'monthly' };
+    changes.push(field.monthly.checked ? { ...item, category, sub } : { ...item, deleted: true });
+  }
   try {
-    commit({
+    commit(...changes, {
       id: original?.id ?? crypto.randomUUID(), type: 'expense', createdAt: original?.createdAt ?? Date.now(),
-      cents, category: field.category.value, sub: field.sub.value.trim() || undefined, date, note: field.note.value.trim(),
+      cents, category, sub: sub || undefined, date, note: field.note.value.trim(),
     });
   } catch { error.textContent = 'Could not save: this browser is out of storage.'; return; }
   month = date.slice(0, 7);
@@ -285,7 +318,7 @@ $('#sync').onclick = () => {
   sync();
 };
 addEventListener('online', sync);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); sync(); } }); // a new month may have begun
 addEventListener('storage', e => { // another tab changed something
   if (e.key === DATA_KEY && e.newValue) { records = merge(records, parseData(e.newValue)); render(); }
   if (e.key === GITHUB_KEY) { github = JSON.parse(e.newValue ?? 'null'); status(github ? 'Connected' : 'Not connected'); }

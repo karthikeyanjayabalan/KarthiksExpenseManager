@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { merge, parseAmount, parseData, put, serialize, toCsv } from '../js/core.js';
+import { merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, toCsv } from '../js/core.js';
 import { checkRepo, syncOnce } from '../js/sync.js';
 
 const expense = (id, note = '') => ({ id, type: 'expense', cents: 1250, category: 'Food', date: '2026-12-14', note });
@@ -82,6 +82,21 @@ test('subcategories are optional and exported', () => {
   assert.deepEqual(parseData(serialize(records)), records);
   assert.match(toCsv([records.a], 'AED'), /2026-12-14,Utility,Water,12\.50,AED,/);
   assert.throws(() => parseData(serialize(put({}, { ...expense('c'), sub: 5 }))));
+});
+
+test('monthly items show only in the current month until recorded', () => {
+  const item = sub => ({ id: monthlyId('Utility', sub), type: 'monthly', category: 'Utility', sub });
+  let records = put(put({}, item('Water')), item('Electricity'));
+  const subs = (month, now) => stillToAdd(records, month, now).map(r => r.sub);
+  assert.deepEqual(subs('2026-12', '2026-12'), ['Electricity', 'Water']);
+  assert.deepEqual(subs('2027-01', '2026-12'), []);
+  assert.deepEqual(subs('2026-11', '2026-12'), []);
+  records = put(records, { ...expense('e'), category: 'Utility', sub: 'water' });
+  assert.deepEqual(subs('2026-12', '2026-12'), ['Electricity']);
+  assert.deepEqual(subs('2027-01', '2027-01'), ['Electricity', 'Water']);
+  records = put(records, { id: monthlyId('Utility', 'Electricity'), type: 'monthly', deleted: true });
+  assert.deepEqual(subs('2026-12', '2026-12'), []);
+  assert.deepEqual(parseData(serialize(records)), records);
 });
 
 test('CSV escapes quotes and formulas', () => {

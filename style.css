@@ -50,6 +50,7 @@ main { max-width: 1080px; margin: auto; padding: .5rem 1rem 2rem; display: grid;
 .entry:hover { background: var(--surface); }
 .entry > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .entry small { display: block; color: var(--muted); }
+.todo .amount { color: var(--muted); }
 .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
 
@@ -59,6 +60,8 @@ dialog form { display: grid; gap: .85rem; }
 dialog form h3 { margin-bottom: 0; }
 dialog label { display: grid; gap: .3rem; font-size: .9rem; }
 dialog label input, dialog label select { width: 100%; font-size: 16px; }
+dialog .check { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
+dialog .check input { width: 20px; min-height: 20px; margin: 0; accent-color: var(--accent); }
 .actions, .dialog-head { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 .dialog-head { justify-content: space-between; }
 .grow { flex: 1; }
