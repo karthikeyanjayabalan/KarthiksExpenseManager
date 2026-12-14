@@ -46,6 +46,8 @@
     <h2 id="expense-title">Add expense</h2>
     <label><span>Amount <span id="amount-currency"></span></span><input name="amount" inputmode="decimal" autocomplete="off" required></label>
     <label>Category<select name="category"></select></label>
+    <label>Subcategory (optional)<input name="sub" list="subs" maxlength="100" autocomplete="off"></label>
+    <datalist id="subs"></datalist>
     <label>Date<input name="date" type="date" required></label>
     <label>Note (optional)<input name="note" maxlength="200" autocomplete="off"></label>
     <p class="error" role="alert"></p>

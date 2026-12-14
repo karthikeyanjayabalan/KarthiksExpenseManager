@@ -55,8 +55,10 @@ function categoryRow(c, total, max) {
 }
 
 function entryRow(e) {
-  const label = el('span', '', e.note || e.category);
-  if (e.note) label.append(el('small', '', e.category));
+  const title = e.sub || e.note || e.category;
+  const details = [e.category, e.sub && e.note].filter(d => d && d !== title).join(' · ');
+  const label = el('span', '', title);
+  if (details) label.append(el('small', '', details));
   const row = el('button', 'entry', label, el('span', 'amount', money(e.cents)));
   row.type = 'button';
   row.onclick = () => openExpense(e);
@@ -84,7 +86,7 @@ function render() {
   const q = $('#search').value.trim().toLowerCase();
   const days = new Map();
   for (const e of items) {
-    if (!`${e.note} ${e.category}`.toLowerCase().includes(q)) continue;
+    if (!`${e.note} ${e.category} ${e.sub ?? ''}`.toLowerCase().includes(q)) continue;
     if (!days.has(e.date)) days.set(e.date, []);
     days.get(e.date).push(e);
   }
@@ -111,6 +113,13 @@ const form = $('#expense-form');
 const field = form.elements;
 field.category.append(...CATEGORIES.map(c => new Option(c)));
 
+// Suggest the subcategories already used in the chosen category.
+function suggestSubs() {
+  const used = new Set(expenses().filter(e => e.sub && e.category === field.category.value).map(e => e.sub));
+  $('#subs').replaceChildren(...[...used].sort().map(s => new Option(s)));
+}
+field.category.onchange = suggestSubs;
+
 function openExpense(e = null) {
   editing = e;
   form.reset();
@@ -123,8 +132,10 @@ function openExpense(e = null) {
   if (e) {
     field.amount.value = (e.cents / 100).toFixed(2);
     field.category.value = e.category;
+    field.sub.value = e.sub ?? '';
     field.note.value = e.note;
   }
+  suggestSubs();
   $('#expense-dialog').showModal();
   if (!e) field.amount.focus();
 }
@@ -140,7 +151,7 @@ form.onsubmit = ev => {
   try {
     commit({
       id: editing?.id ?? crypto.randomUUID(), type: 'expense', createdAt: editing?.createdAt ?? Date.now(),
-      cents, category: field.category.value, date, note: field.note.value.trim(),
+      cents, category: field.category.value, sub: field.sub.value.trim() || undefined, date, note: field.note.value.trim(),
     });
   } catch { error.textContent = 'Could not save: this browser is out of storage.'; return; }
   month = date.slice(0, 7);

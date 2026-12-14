@@ -1,5 +1,6 @@
 // Pure data logic. Every synced item is a record: {id, type, updatedAt, deleted?, ...}.
-export const CATEGORIES = ['Food', 'Groceries', 'Transport', 'Housing', 'Bills', 'Health', 'Shopping', 'Entertainment', 'Travel', 'Other'];
+export const CATEGORIES = ['Food', 'Groceries', 'Transport', 'Housing', 'Bills', 'Health', 'Shopping', 'Entertainment', 'Travel', 'Other',
+  'Utility', 'Restaurant', 'School', 'Subscription', 'Car'];
 
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const isCents = n => Number.isSafeInteger(n) && n > 0;
@@ -7,7 +8,7 @@ const isCents = n => Number.isSafeInteger(n) && n > 0;
 export function validRecord(r) {
   if (!r || typeof r.id !== 'string' || !Number.isFinite(r.updatedAt)) return false;
   if (r.deleted) return true;
-  if (r.type === 'expense') return isCents(r.cents) && isDate(r.date) && CATEGORIES.includes(r.category) && typeof r.note === 'string';
+  if (r.type === 'expense') return isCents(r.cents) && isDate(r.date) && CATEGORIES.includes(r.category) && typeof r.note === 'string' && ['undefined', 'string'].includes(typeof r.sub);
   if (r.type === 'budget') return isCents(r.cents) && CATEGORIES.includes(r.category);
   if (r.type === 'currency') return /^[A-Z]{3}$/.test(r.value);
   return false;
@@ -59,6 +60,6 @@ export function toCsv(expenses, currency) {
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // stop spreadsheets treating notes as formulas
     return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
   };
-  const rows = expenses.map(e => [e.date, e.category, (e.cents / 100).toFixed(2), currency, e.note]);
-  return [['Date', 'Category', 'Amount', 'Currency', 'Note'], ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+  const rows = expenses.map(e => [e.date, e.category, e.sub ?? '', (e.cents / 100).toFixed(2), currency, e.note]);
+  return [['Date', 'Category', 'Subcategory', 'Amount', 'Currency', 'Note'], ...rows].map(r => r.map(cell).join(',')).join('\r\n');
 }

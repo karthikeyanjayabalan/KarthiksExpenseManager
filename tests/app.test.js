@@ -77,6 +77,13 @@ test('public repositories are refused', async () => {
   await assert.rejects(checkRepo(config), /public/);
 });
 
+test('subcategories are optional and exported', () => {
+  const records = put(put({}, { ...expense('a'), category: 'Utility', sub: 'Water' }), expense('b'));
+  assert.deepEqual(parseData(serialize(records)), records);
+  assert.match(toCsv([records.a], 'AED'), /2026-12-14,Utility,Water,12\.50,AED,/);
+  assert.throws(() => parseData(serialize(put({}, { ...expense('c'), sub: 5 }))));
+});
+
 test('CSV escapes quotes and formulas', () => {
   assert.ok(toCsv([expense('a', '=1+"2"')], 'USD').endsWith(`"'=1+""2"""`));
 });
