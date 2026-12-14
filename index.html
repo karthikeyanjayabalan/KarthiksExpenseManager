@@ -23,6 +23,7 @@
   <button id="tab-dashboard" type="button">Dashboard</button>
 </div></nav>
 <main>
+  <p id="print-title" class="print-only"></p>
   <section class="overview" aria-label="Overview">
     <div class="views" role="group" aria-label="Period">
       <button id="view-all" type="button">All time</button>
@@ -51,7 +52,11 @@
   </section>
   <section id="dashboard" class="dashboard" aria-label="Dashboard" hidden>
     <div id="tiles" class="tiles"></div>
-    <h3>Spending by category</h3>
+    <div class="chart-head">
+      <h3>Spending by category</h3>
+      <button id="print" type="button">Print</button>
+      <button id="export-dash" type="button">Export CSV</button>
+    </div>
     <p id="chart-hint" class="muted">Select a category to see its subcategories.</p>
     <div id="chart" class="chart"></div>
     <div id="tip" class="tip" hidden></div>

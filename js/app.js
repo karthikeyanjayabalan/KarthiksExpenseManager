@@ -1,4 +1,4 @@
-import { CATEGORIES, breakdown, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, toCsv } from './core.js';
+import { CATEGORIES, breakdown, breakdownCsv, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, toCsv } from './core.js';
 import { checkRepo, syncOnce } from './sync.js';
 
 const DATA_KEY = 'karthik-expenses:data';
@@ -14,6 +14,7 @@ let showAll = true; // open on the all-time total
 let editing = null;
 let tab = localStorage.getItem(TAB_KEY) === 'dashboard' ? 'dashboard' : 'expenses';
 const opened = new Set(); // dashboard categories showing their subcategories
+let printing = false; // a printout shows every category opened
 
 function localDate(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -111,7 +112,7 @@ function renderDashboard(items, total) {
   );
   const max = Math.max(1, ...cats.map(c => c.cents));
   $('#chart').replaceChildren(...cats.flatMap(c => {
-    const open = opened.has(c.name);
+    const open = printing || opened.has(c.name);
     const row = barRow('cat-bar', c.name, c.cents, max,
       `${c.name}: ${money(c.cents)}, ${share(c.cents, total)} of spending, ${plural(c.count, 'expense')}`);
     row.type = 'button';
@@ -132,7 +133,29 @@ function renderDashboard(items, total) {
   }));
   $('#chart-hint').hidden = !cats.length;
   if (!cats.length) $('#chart').append(el('p', 'empty', 'Nothing spent in this period.'));
+  $('#export-dash').disabled = !cats.length;
 }
+
+const periodName = () => (showAll ? 'All time' : $('#month').textContent);
+
+function download(text, name) {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('#export-dash').onclick = () => {
+  const items = expenses().filter(e => showAll || e.date.startsWith(month));
+  download(breakdownCsv(breakdown(items), currency()), `spending-by-category-${showAll ? 'all-time' : month}.csv`);
+};
+$('#print').onclick = () => print();
+addEventListener('beforeprint', () => {
+  printing = true;
+  render();
+  $('#print-title').textContent = `Karthik's expenses · ${tab === 'dashboard' ? 'Spending by category' : 'Expense list'} · ${periodName()} · printed ${new Date().toLocaleDateString(undefined, { dateStyle: 'medium' })}`;
+});
+addEventListener('afterprint', () => { printing = false; render(); });
 
 // Hover details for a mouse; touch and keyboard get the same text from the expanded row and its label.
 const tip = $('#tip');
@@ -356,13 +379,7 @@ $('#disconnect').onclick = () => {
   status('Not connected');
   $('#settings-dialog').close();
 };
-$('#export').onclick = () => {
-  const a = el('a');
-  a.href = URL.createObjectURL(new Blob(['﻿', toCsv(expenses(), currency())], { type: 'text/csv' }));
-  a.download = `expenses-${localDate()}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+$('#export').onclick = () => download(toCsv(expenses(), currency()), `expenses-${localDate()}.csv`);
 document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 
 /* ---------- sync ---------- */

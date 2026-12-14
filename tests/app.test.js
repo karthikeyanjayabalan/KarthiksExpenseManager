@@ -111,3 +111,17 @@ test('breakdown groups by category and subcategory, largest first', async () => 
   assert.deepEqual(out[1].subs.map(s => [s.name, s.cents, s.count]), [['Lunch', 800, 2], ['', 100, 1]]);
   assert.deepEqual(breakdown([]), []);
 });
+
+test('breakdownCsv lists each category total, then its subcategories', async () => {
+  const { breakdown, breakdownCsv } = await import('../js/core.js');
+  const e = (cents, category, sub) => ({ cents, category, sub });
+  const lines = breakdownCsv(breakdown([e(300, 'Food', 'Lunch'), e(100, 'Food'), e(600, 'Car', '=Fuel')]), 'AED').split('\r\n');
+  assert.deepEqual(lines, [
+    'Category,Subcategory,Amount,Currency,Share of total (%),Expenses',
+    'Car,All,6.00,AED,60.0,1',
+    "Car,'=Fuel,6.00,AED,60.0,1",
+    'Food,All,4.00,AED,40.0,2',
+    'Food,Lunch,3.00,AED,30.0,1',
+    'Food,No subcategory,1.00,AED,10.0,1',
+  ]);
+});

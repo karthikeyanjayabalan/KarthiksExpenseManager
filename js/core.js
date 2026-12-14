@@ -67,14 +67,29 @@ export function parseAmount(text) {
   return isCents(cents) && cents <= 1e13 ? cents : null;
 }
 
-export function toCsv(expenses, currency) {
+function csv(rows) {
   const cell = v => {
     let s = String(v);
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // stop spreadsheets treating notes as formulas
     return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
   };
+  return rows.map(r => r.map(cell).join(',')).join('\r\n');
+}
+
+export function toCsv(expenses, currency) {
   const rows = expenses.map(e => [e.date, e.category, e.sub ?? '', (e.cents / 100).toFixed(2), currency, e.note]);
-  return [['Date', 'Category', 'Subcategory', 'Amount', 'Currency', 'Note'], ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+  return csv([['Date', 'Category', 'Subcategory', 'Amount', 'Currency', 'Note'], ...rows]);
+}
+
+// The dashboard as a table: a total row per category, then its subcategories.
+export function breakdownCsv(cats, currency) {
+  const total = cats.reduce((n, c) => n + c.cents, 0);
+  const pct = cents => (cents / total * 100).toFixed(1);
+  const rows = cats.flatMap(c => [
+    [c.name, 'All', (c.cents / 100).toFixed(2), currency, pct(c.cents), c.count],
+    ...c.subs.map(s => [c.name, s.name || 'No subcategory', (s.cents / 100).toFixed(2), currency, pct(s.cents), s.count]),
+  ]);
+  return csv([['Category', 'Subcategory', 'Amount', 'Currency', 'Share of total (%)', 'Expenses'], ...rows]);
 }
 
 // Spending per category, largest first, each split into its subcategories.
