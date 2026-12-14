@@ -1,0 +1,64 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f4; --surface: #fff; --ink: #1b1f1d; --muted: #5c645f; --line: #d9ddd9;
+  --track: #e6e9e6; --accent: #2a78d6; --button: #1f62b5; --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151716; --surface: #1e2120; --ink: #eef1ef; --muted: #a5ada8; --line: #363b38;
+    --track: #303532; --accent: #3987e5; --button: #2a6fc4; --bad: #ff8a80;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; padding-bottom: env(safe-area-inset-bottom); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.1rem; margin-right: auto; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: 1rem; margin: 1.5rem 0 .75rem; }
+button, input, select { font: inherit; color: inherit; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: .45rem .8rem; }
+button { cursor: pointer; }
+button:hover { border-color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.primary { background: var(--button); border-color: var(--button); color: #fff; font-weight: 600; }
+.quiet { border-color: transparent; background: none; font-size: .9rem; }
+.danger, .error { color: var(--bad); }
+.error:empty { display: none; }
+.muted, .label { color: var(--muted); font-size: .9rem; }
+.muted.over { color: var(--bad); font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.top { display: flex; align-items: center; gap: .25rem; max-width: 1080px; margin: auto; padding: calc(.75rem + env(safe-area-inset-top)) 1rem .5rem; }
+main { max-width: 1080px; margin: auto; padding: .5rem 1rem 2rem; display: grid; gap: 1.5rem; }
+.overview { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; align-self: start; min-width: 0; }
+.month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.month button { width: 44px; font-size: 1.3rem; padding: 0; }
+.total { font-size: 2.4rem; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+.cat { margin: .85rem 0; }
+.cat-row { display: flex; justify-content: space-between; gap: 1rem; font-size: .95rem; }
+.track { height: 8px; background: var(--track); border-radius: 4px; margin: .3rem 0; overflow: hidden; }
+.fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+
+.entries { min-width: 0; }
+.entries-head { display: flex; gap: .6rem; }
+.entries-head input { flex: 1; min-width: 0; }
+.day { display: flex; justify-content: space-between; font-size: .9rem; font-weight: 400; color: var(--muted); margin: 1.25rem 0 .35rem; padding: 0 .25rem; }
+.entry { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 1rem; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: .7rem .25rem; }
+.entry:hover { background: var(--surface); }
+.entry > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.entry small { display: block; color: var(--muted); }
+.amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
+
+dialog { width: min(480px, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: inherit; padding: 1.25rem; }
+dialog::backdrop { background: #0008; }
+dialog form { display: grid; gap: .85rem; }
+dialog form h3 { margin-bottom: 0; }
+dialog label { display: grid; gap: .3rem; font-size: .9rem; }
+dialog label input, dialog label select { width: 100%; font-size: 16px; }
+.actions, .dialog-head { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.dialog-head { justify-content: space-between; }
+.grow { flex: 1; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+
+@media (min-width: 800px) { main { grid-template-columns: 360px 1fr; gap: 2rem; } }

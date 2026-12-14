@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { merge, parseAmount, parseData, put, serialize, toCsv } from '../js/core.js';
+import { checkRepo, syncOnce } from '../js/sync.js';
+
+const expense = (id, note = '') => ({ id, type: 'expense', cents: 1250, category: 'Food', date: '2026-12-14', note });
+const config = { repo: 'me/data', token: 'test' };
+
+// Minimal stand-in for GitHub's contents API, including its stale-sha conflict.
+function fakeGitHub({ isPrivate = true } = {}) {
+  const hub = { text: null, rev: 0, beforePut: null };
+  globalThis.fetch = async (url, opts = {}) => {
+    const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+    if (url.endsWith('/me/data')) return json({ private: isPrivate });
+    if (opts.method === 'PUT') {
+      hub.beforePut?.();
+      hub.beforePut = null;
+      const body = JSON.parse(opts.body);
+      if (body.sha !== (hub.rev ? `r${hub.rev}` : undefined)) return json({}, body.sha ? 409 : 422);
+      hub.text = Buffer.from(body.content, 'base64').toString();
+      hub.rev++;
+      return json({});
+    }
+    if (hub.text === null) return json({}, 404);
+    return json({ sha: `r${hub.rev}`, encoding: 'base64', content: Buffer.from(hub.text).toString('base64') });
+  };
+  return hub;
+}
+const device = records => {
+  const d = { records };
+  d.sync = () => syncOnce(config, () => d.records, r => { d.records = r; });
+  return d;
+};
+
+test('amounts', () => {
+  const good = [['12.5', 1250], ['1,234', 123400], ['1,234.50', 123450], ['1,00,000', 10000000], ['12,50', 1250], ['19.99', 1999]];
+  for (const [s, n] of good) assert.equal(parseAmount(s), n, s);
+  for (const s of ['', '0', '-5', 'abc', '1.234', '1e3']) assert.equal(parseAmount(s), null, s);
+});
+
+test('merge is order independent and deletions survive', () => {
+  const a = put({}, expense('x'), 10);
+  const b = put(a, { id: 'x', type: 'expense', deleted: true }, 5); // clock behind
+  assert.ok(b.x.updatedAt > a.x.updatedAt);
+  assert.deepEqual(merge(a, b), merge(b, a));
+  assert.ok(merge(b, a).x.deleted);
+});
+
+test('two devices converge, with unicode notes', async () => {
+  fakeGitHub();
+  const phone = device(put({}, expense('p', 'Café ☕ ₹')));
+  const pc = device(put({}, expense('d')));
+  await phone.sync();
+  await pc.sync();
+  await phone.sync();
+  assert.equal(serialize(phone.records), serialize(pc.records));
+  assert.equal(pc.records.p.note, 'Café ☕ ₹');
+});
+
+test('a push from another device mid-sync is not overwritten', async () => {
+  const hub = fakeGitHub();
+  hub.beforePut = () => { hub.text = serialize(put({}, expense('other'))); hub.rev = 1; };
+  await device(put({}, expense('mine'))).sync();
+  assert.deepEqual(Object.keys(parseData(hub.text)), ['mine', 'other']);
+});
+
+test('damaged remote data is never overwritten', async () => {
+  const hub = fakeGitHub();
+  hub.text = '{"version":1,"records":[{}]}';
+  hub.rev = 1;
+  await assert.rejects(device(put({}, expense('a'))).sync(), /damaged/);
+  assert.equal(hub.rev, 1);
+});
+
+test('public repositories are refused', async () => {
+  fakeGitHub({ isPrivate: false });
+  await assert.rejects(checkRepo(config), /public/);
+});
+
+test('CSV escapes quotes and formulas', () => {
+  assert.ok(toCsv([expense('a', '=1+"2"')], 'USD').endsWith(`"'=1+""2"""`));
+});

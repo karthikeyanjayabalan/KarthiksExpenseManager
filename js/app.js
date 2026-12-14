@@ -1,0 +1,274 @@
+import { CATEGORIES, merge, parseAmount, parseData, put, serialize, toCsv } from './core.js';
+import { checkRepo, syncOnce } from './sync.js';
+
+const DATA_KEY = 'karthik-expenses:data';
+const GITHUB_KEY = 'karthik-expenses:github';
+const $ = s => document.querySelector(s);
+
+const stored = localStorage.getItem(DATA_KEY);
+let records = stored ? parseData(stored) : {};
+let github = JSON.parse(localStorage.getItem(GITHUB_KEY) ?? 'null');
+let month = localDate().slice(0, 7);
+let editing = null;
+
+function localDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function asDate(iso) {
+  const [y, m, d = 1] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+const currency = () => records.currency?.value ?? 'USD';
+const money = cents => new Intl.NumberFormat(undefined, { style: 'currency', currency: currency() }).format(cents / 100);
+const sum = list => list.reduce((n, e) => n + e.cents, 0);
+const expenses = () => Object.values(records).filter(r => r.type === 'expense' && !r.deleted)
+  .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? 0) - (a.createdAt ?? 0));
+const budgetFor = c => records[`budget:${c}`]?.cents ?? 0; // deleted budgets carry no cents
+
+function el(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children);
+  return node;
+}
+
+/* ---------- storage ---------- */
+function store(next) {
+  localStorage.setItem(DATA_KEY, serialize(next)); // throws if storage is full, before memory changes
+  records = next;
+  render();
+}
+function commit(...changes) {
+  store(changes.reduce((all, r) => put(all, r), records));
+  scheduleSync();
+}
+
+/* ---------- rendering ---------- */
+function categoryRow(c, total, max) {
+  const fill = el('div', 'fill');
+  fill.style.width = `${Math.min(100, (c.spent / (c.budget || max)) * 100)}%`;
+  let note;
+  if (!c.budget) note = el('p', 'muted', `${Math.round(c.spent / total * 100)}% of spending, no budget`);
+  else if (c.spent > c.budget) note = el('p', 'muted over', `⚠ ${money(c.spent - c.budget)} over ${money(c.budget)} budget`);
+  else note = el('p', 'muted', `${money(c.budget - c.spent)} left of ${money(c.budget)}`);
+  return el('div', 'cat', el('div', 'cat-row', el('span', '', c.name), el('span', 'amount', money(c.spent))), el('div', 'track', fill), note);
+}
+
+function entryRow(e) {
+  const label = el('span', '', e.note || e.category);
+  if (e.note) label.append(el('small', '', e.category));
+  const row = el('button', 'entry', label, el('span', 'amount', money(e.cents)));
+  row.type = 'button';
+  row.onclick = () => openExpense(e);
+  return row;
+}
+
+function render() {
+  const items = expenses().filter(e => e.date.startsWith(month));
+  const total = sum(items);
+  $('#month').textContent = asDate(month).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $('#total').textContent = money(total);
+
+  const cats = CATEGORIES
+    .map(name => ({ name, spent: sum(items.filter(e => e.category === name)), budget: budgetFor(name) }))
+    .filter(c => c.spent || c.budget)
+    .sort((a, b) => b.spent - a.spent);
+  const budgeted = cats.filter(c => c.budget);
+  const left = budgeted.reduce((n, c) => n + c.budget - c.spent, 0);
+  $('#budget-line').textContent = !budgeted.length ? 'No budgets set'
+    : `${money(Math.abs(left))} ${left >= 0 ? 'left' : 'over'} across budgeted categories`;
+  const max = Math.max(1, ...cats.map(c => c.spent));
+  $('#categories').replaceChildren(...cats.map(c => categoryRow(c, total, max)));
+  if (!cats.length) $('#categories').append(el('p', 'muted', 'Nothing spent this month.'));
+
+  const q = $('#search').value.trim().toLowerCase();
+  const days = new Map();
+  for (const e of items) {
+    if (!`${e.note} ${e.category}`.toLowerCase().includes(q)) continue;
+    if (!days.has(e.date)) days.set(e.date, []);
+    days.get(e.date).push(e);
+  }
+  $('#list').replaceChildren(...[...days].flatMap(([date, list]) => [
+    el('h3', 'day',
+      el('span', '', asDate(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })),
+      el('span', 'amount', money(sum(list)))),
+    ...list.map(entryRow),
+  ]));
+  if (!days.size) $('#list').append(el('p', 'empty', q ? 'No matching expenses this month.' : 'No expenses this month. Select Add expense to record one.'));
+}
+
+function shiftMonth(by) {
+  const d = asDate(month);
+  month = localDate(new Date(d.getFullYear(), d.getMonth() + by, 1)).slice(0, 7);
+  render();
+}
+$('#prev').onclick = () => shiftMonth(-1);
+$('#next').onclick = () => shiftMonth(1);
+$('#search').oninput = render;
+
+/* ---------- expense form ---------- */
+const form = $('#expense-form');
+const field = form.elements;
+field.category.append(...CATEGORIES.map(c => new Option(c)));
+
+function openExpense(e = null) {
+  editing = e;
+  form.reset();
+  form.querySelector('.error').textContent = '';
+  $('#expense-title').textContent = e ? 'Edit expense' : 'Add expense';
+  $('#amount-currency').textContent = `(${currency()})`;
+  $('#delete').hidden = !e;
+  const today = localDate();
+  field.date.value = e?.date ?? (today.startsWith(month) ? today : `${month}-01`);
+  if (e) {
+    field.amount.value = (e.cents / 100).toFixed(2);
+    field.category.value = e.category;
+    field.note.value = e.note;
+  }
+  $('#expense-dialog').showModal();
+  if (!e) field.amount.focus();
+}
+$('#add').onclick = () => openExpense();
+
+form.onsubmit = ev => {
+  ev.preventDefault();
+  const error = form.querySelector('.error');
+  const cents = parseAmount(field.amount.value);
+  const date = field.date.value;
+  if (!cents) { error.textContent = 'Enter an amount above zero, such as 12.50.'; field.amount.focus(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { error.textContent = 'Choose a date.'; field.date.focus(); return; }
+  try {
+    commit({
+      id: editing?.id ?? crypto.randomUUID(), type: 'expense', createdAt: editing?.createdAt ?? Date.now(),
+      cents, category: field.category.value, date, note: field.note.value.trim(),
+    });
+  } catch { error.textContent = 'Could not save: this browser is out of storage.'; return; }
+  month = date.slice(0, 7);
+  render();
+  $('#expense-dialog').close();
+};
+$('#delete').onclick = () => {
+  if (!confirm('Delete this expense on all your devices?')) return;
+  commit({ id: editing.id, type: 'expense', deleted: true });
+  $('#expense-dialog').close();
+};
+
+/* ---------- settings ---------- */
+const prefs = $('#prefs-form');
+const gh = $('#github-form');
+const codes = Intl.supportedValuesOf?.('currency') ?? ['USD', 'EUR', 'GBP', 'INR', 'AUD', 'CAD', 'SGD', 'AED', 'JPY'];
+prefs.elements.currency.append(...codes.map(c => new Option(c)));
+$('#budgets').append(...CATEGORIES.map(c => {
+  const input = el('input');
+  input.name = `budget:${c}`;
+  input.inputMode = 'decimal';
+  input.autocomplete = 'off';
+  return el('label', '', c, input);
+}));
+
+$('#open-settings').onclick = () => {
+  prefs.elements.currency.value = currency();
+  for (const c of CATEGORIES) prefs.elements[`budget:${c}`].value = budgetFor(c) ? (budgetFor(c) / 100).toFixed(2) : '';
+  gh.elements.repo.value = github?.repo ?? '';
+  gh.elements.token.value = '';
+  gh.elements.token.placeholder = github ? 'Saved. Paste a new one to replace it' : '';
+  $('#disconnect').hidden = !github;
+  document.querySelectorAll('#settings-dialog .error').forEach(n => { n.textContent = ''; });
+  $('#settings-dialog').showModal();
+};
+prefs.onsubmit = ev => {
+  ev.preventDefault();
+  const changes = [];
+  const code = prefs.elements.currency.value;
+  if (code !== currency()) changes.push({ id: 'currency', type: 'currency', value: code });
+  for (const c of CATEGORIES) {
+    const id = `budget:${c}`;
+    const text = prefs.elements[id].value.trim();
+    const cents = text ? parseAmount(text) : 0;
+    if (cents === null) { prefs.querySelector('.error').textContent = `The ${c} budget is not a valid amount.`; return; }
+    if (cents !== budgetFor(c)) changes.push(cents ? { id, type: 'budget', category: c, cents } : { id, type: 'budget', deleted: true });
+  }
+  if (changes.length) commit(...changes);
+  $('#settings-dialog').close();
+};
+gh.onsubmit = async ev => {
+  ev.preventDefault();
+  const error = gh.querySelector('.error');
+  const button = gh.querySelector('[type=submit]');
+  const repo = gh.elements.repo.value.trim().replace(/^https:\/\/github\.com\//, '').replace(/(\.git|\/)$/, '');
+  const token = gh.elements.token.value.trim() || github?.token;
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { error.textContent = 'Enter the repository as owner/name.'; return; }
+  if (!token) { error.textContent = 'Paste an access token.'; return; }
+  error.textContent = '';
+  button.disabled = true;
+  try {
+    await checkRepo({ repo, token });
+    github = { repo, token };
+    localStorage.setItem(GITHUB_KEY, JSON.stringify(github));
+    $('#settings-dialog').close();
+    sync();
+  } catch (e) { error.textContent = e.message; } finally { button.disabled = false; }
+};
+$('#disconnect').onclick = () => {
+  localStorage.removeItem(GITHUB_KEY);
+  github = null;
+  status('Not connected');
+  $('#settings-dialog').close();
+};
+$('#export').onclick = () => {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob(['﻿', toCsv(expenses(), currency())], { type: 'text/csv' }));
+  a.download = `expenses-${localDate()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+
+/* ---------- sync ---------- */
+let running = false;
+let again = false;
+let timer;
+let lastError = '';
+
+function status(text, detail = '') {
+  $('#sync').textContent = text;
+  $('#sync').title = detail;
+}
+function scheduleSync() {
+  if (!github) return;
+  status('Saved here');
+  clearTimeout(timer);
+  timer = setTimeout(sync, 1200);
+}
+async function sync() {
+  if (!github) return;
+  if (running) { again = true; return; }
+  running = true;
+  status('Syncing…');
+  try {
+    await syncOnce(github, () => records, next => { if (serialize(next) !== serialize(records)) store(next); });
+    lastError = '';
+    status(github ? 'Synced' : 'Not connected');
+  } catch (e) {
+    lastError = e.message;
+    status(navigator.onLine ? 'Sync problem' : 'Offline', e.message);
+  } finally {
+    running = false;
+    if (again) { again = false; sync(); }
+  }
+}
+$('#sync').onclick = () => {
+  if (!github) { $('#open-settings').click(); return; }
+  if (lastError) alert(lastError);
+  sync();
+};
+addEventListener('online', sync);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+addEventListener('storage', e => { // another tab changed something
+  if (e.key === DATA_KEY && e.newValue) { records = merge(records, parseData(e.newValue)); render(); }
+  if (e.key === GITHUB_KEY) { github = JSON.parse(e.newValue ?? 'null'); status(github ? 'Connected' : 'Not connected'); }
+});
+
+render();
+sync();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

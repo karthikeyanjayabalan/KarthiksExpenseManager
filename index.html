@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#f5f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151716" media="(prefers-color-scheme: dark)">
+<title>Karthik's Expense Manager</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Expenses</h1>
+  <button id="sync" class="quiet" type="button" aria-live="polite">Not connected</button>
+  <button id="open-settings" class="quiet" type="button">Settings</button>
+</header>
+<main>
+  <section class="overview" aria-label="Month overview">
+    <div class="month">
+      <button id="prev" type="button" aria-label="Previous month">‹</button>
+      <h2 id="month"></h2>
+      <button id="next" type="button" aria-label="Next month">›</button>
+    </div>
+    <p class="label">Spent</p>
+    <p id="total" class="total"></p>
+    <p id="budget-line" class="muted"></p>
+    <h3>By category</h3>
+    <div id="categories"></div>
+  </section>
+  <section class="entries" aria-label="Expenses">
+    <div class="entries-head">
+      <label class="sr" for="search">Search this month</label>
+      <input id="search" type="search" placeholder="Search this month">
+      <button id="add" class="primary" type="button">Add expense</button>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<dialog id="expense-dialog" aria-labelledby="expense-title">
+  <form id="expense-form" novalidate>
+    <h2 id="expense-title">Add expense</h2>
+    <label><span>Amount <span id="amount-currency"></span></span><input name="amount" inputmode="decimal" autocomplete="off" required></label>
+    <label>Category<select name="category"></select></label>
+    <label>Date<input name="date" type="date" required></label>
+    <label>Note (optional)<input name="note" maxlength="200" autocomplete="off"></label>
+    <p class="error" role="alert"></p>
+    <div class="actions">
+      <button id="delete" class="danger" type="button">Delete</button>
+      <span class="grow"></span>
+      <button type="button" data-close>Cancel</button>
+      <button class="primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Close</button></div>
+  <form id="prefs-form" novalidate>
+    <h3>Currency and monthly budgets</h3>
+    <label>Currency<select name="currency"></select></label>
+    <p class="muted">Leave a budget blank for no limit. Changing currency does not convert amounts.</p>
+    <div id="budgets" class="two"></div>
+    <p class="error" role="alert"></p>
+    <button class="primary" type="submit">Save preferences</button>
+  </form>
+  <form id="github-form" novalidate>
+    <h3>GitHub sync</h3>
+    <p class="muted">Use a private repository and a fine-grained token limited to that repository, with Contents read and write access. The token is stored only in this browser.</p>
+    <label>Private repository<input name="repo" placeholder="your-name/expense-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <label>Access token<input name="token" type="password" autocomplete="off"></label>
+    <p class="error" role="alert"></p>
+    <div class="actions">
+      <button id="disconnect" type="button">Disconnect this device</button>
+      <span class="grow"></span>
+      <button class="primary" type="submit">Connect</button>
+    </div>
+  </form>
+  <h3>Export</h3>
+  <button id="export" type="button">Download all expenses as CSV</button>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
