@@ -65,3 +65,7 @@ dialog label input, dialog label select { width: 100%; font-size: 16px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 
 @media (min-width: 800px) { main { grid-template-columns: 360px 1fr; gap: 2rem; } }
+@media (max-width: 480px) {
+  #expense-form .actions { display: grid; grid-template-columns: 1fr 1fr; }
+  #expense-form .grow { display: none; }
+}

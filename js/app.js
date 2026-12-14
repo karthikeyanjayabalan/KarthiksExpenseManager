@@ -135,6 +135,7 @@ function openExpense(e = null) {
   $('#expense-title').textContent = e ? 'Edit expense' : 'Add expense';
   $('#amount-currency').textContent = `(${currency()})`;
   $('#delete').hidden = !e;
+  $('#save-new').hidden = !e;
   const today = localDate();
   field.date.value = e?.date ?? (showAll || today.startsWith(month) ? today : `${month}-01`);
   if (e) {
@@ -149,8 +150,8 @@ function openExpense(e = null) {
 }
 $('#add').onclick = () => openExpense();
 
-form.onsubmit = ev => {
-  ev.preventDefault();
+// With no original, the form is saved as a separate new expense.
+function saveExpense(original) {
   const error = form.querySelector('.error');
   const cents = parseAmount(field.amount.value);
   const date = field.date.value;
@@ -158,14 +159,16 @@ form.onsubmit = ev => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { error.textContent = 'Choose a date.'; field.date.focus(); return; }
   try {
     commit({
-      id: editing?.id ?? crypto.randomUUID(), type: 'expense', createdAt: editing?.createdAt ?? Date.now(),
+      id: original?.id ?? crypto.randomUUID(), type: 'expense', createdAt: original?.createdAt ?? Date.now(),
       cents, category: field.category.value, sub: field.sub.value.trim() || undefined, date, note: field.note.value.trim(),
     });
   } catch { error.textContent = 'Could not save: this browser is out of storage.'; return; }
   month = date.slice(0, 7);
   render();
   $('#expense-dialog').close();
-};
+}
+form.onsubmit = ev => { ev.preventDefault(); saveExpense(editing); };
+$('#save-new').onclick = () => saveExpense(null);
 $('#delete').onclick = () => {
   if (!confirm('Delete this expense on all your devices?')) return;
   commit({ id: editing.id, type: 'expense', deleted: true });
