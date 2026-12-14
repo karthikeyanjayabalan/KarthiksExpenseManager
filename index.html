@@ -19,13 +19,17 @@
   <button id="open-settings" class="quiet" type="button">Settings</button>
 </header>
 <main>
-  <section class="overview" aria-label="Month overview">
-    <div class="month">
+  <section class="overview" aria-label="Overview">
+    <div class="views" role="group" aria-label="Period">
+      <button id="view-all" type="button">All time</button>
+      <button id="view-month" type="button">By month</button>
+    </div>
+    <div id="month-nav" class="month">
       <button id="prev" type="button" aria-label="Previous month">‹</button>
       <h2 id="month"></h2>
       <button id="next" type="button" aria-label="Next month">›</button>
     </div>
-    <p class="label">Spent</p>
+    <p id="total-label" class="label"></p>
     <p id="total" class="total"></p>
     <p id="budget-line" class="muted"></p>
     <h3>By category</h3>
@@ -33,8 +37,8 @@
   </section>
   <section class="entries" aria-label="Expenses">
     <div class="entries-head">
-      <label class="sr" for="search">Search this month</label>
-      <input id="search" type="search" placeholder="Search this month">
+      <label class="sr" for="search">Search expenses</label>
+      <input id="search" type="search" placeholder="Search">
       <button id="add" class="primary" type="button">Add expense</button>
     </div>
     <div id="list"></div>

@@ -9,6 +9,7 @@ const stored = localStorage.getItem(DATA_KEY);
 let records = stored ? parseData(stored) : {};
 let github = JSON.parse(localStorage.getItem(GITHUB_KEY) ?? 'null');
 let month = localDate().slice(0, 7);
+let showAll = true; // open on the all-time total
 let editing = null;
 
 function localDate(d = new Date()) {
@@ -48,7 +49,7 @@ function categoryRow(c, total, max) {
   const fill = el('div', 'fill');
   fill.style.width = `${Math.min(100, (c.spent / (c.budget || max)) * 100)}%`;
   let note;
-  if (!c.budget) note = el('p', 'muted', `${Math.round(c.spent / total * 100)}% of spending, no budget`);
+  if (!c.budget) note = el('p', 'muted', `${Math.round(c.spent / total * 100)}% of spending${showAll ? '' : ', no budget'}`);
   else if (c.spent > c.budget) note = el('p', 'muted over', `⚠ ${money(c.spent - c.budget)} over ${money(c.budget)} budget`);
   else note = el('p', 'muted', `${money(c.budget - c.spent)} left of ${money(c.budget)}`);
   return el('div', 'cat', el('div', 'cat-row', el('span', '', c.name), el('span', 'amount', money(c.spent))), el('div', 'track', fill), note);
@@ -66,22 +67,27 @@ function entryRow(e) {
 }
 
 function render() {
-  const items = expenses().filter(e => e.date.startsWith(month));
+  const items = expenses().filter(e => showAll || e.date.startsWith(month));
   const total = sum(items);
   $('#month').textContent = asDate(month).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   $('#total').textContent = money(total);
+  $('#view-all').setAttribute('aria-pressed', showAll);
+  $('#view-month').setAttribute('aria-pressed', !showAll);
+  $('#month-nav').hidden = showAll;
+  $('#total-label').textContent = showAll ? 'Total spent' : 'Spent this month';
 
   const cats = CATEGORIES
-    .map(name => ({ name, spent: sum(items.filter(e => e.category === name)), budget: budgetFor(name) }))
+    .map(name => ({ name, spent: sum(items.filter(e => e.category === name)), budget: showAll ? 0 : budgetFor(name) })) // budgets are monthly
     .filter(c => c.spent || c.budget)
     .sort((a, b) => b.spent - a.spent);
   const budgeted = cats.filter(c => c.budget);
   const left = budgeted.reduce((n, c) => n + c.budget - c.spent, 0);
-  $('#budget-line').textContent = !budgeted.length ? 'No budgets set'
+  $('#budget-line').textContent = showAll ? `${items.length} ${items.length === 1 ? 'expense' : 'expenses'}`
+    : !budgeted.length ? 'No budgets set'
     : `${money(Math.abs(left))} ${left >= 0 ? 'left' : 'over'} across budgeted categories`;
   const max = Math.max(1, ...cats.map(c => c.spent));
   $('#categories').replaceChildren(...cats.map(c => categoryRow(c, total, max)));
-  if (!cats.length) $('#categories').append(el('p', 'muted', 'Nothing spent this month.'));
+  if (!cats.length) $('#categories').append(el('p', 'muted', 'Nothing spent yet.'));
 
   const q = $('#search').value.trim().toLowerCase();
   const days = new Map();
@@ -92,11 +98,11 @@ function render() {
   }
   $('#list').replaceChildren(...[...days].flatMap(([date, list]) => [
     el('h3', 'day',
-      el('span', '', asDate(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })),
+      el('span', '', asDate(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: showAll ? 'numeric' : undefined })),
       el('span', 'amount', money(sum(list)))),
     ...list.map(entryRow),
   ]));
-  if (!days.size) $('#list').append(el('p', 'empty', q ? 'No matching expenses this month.' : 'No expenses this month. Select Add expense to record one.'));
+  if (!days.size) $('#list').append(el('p', 'empty', q ? 'No matching expenses.' : 'No expenses here yet. Select Add expense to record one.'));
 }
 
 function shiftMonth(by) {
@@ -107,6 +113,8 @@ function shiftMonth(by) {
 $('#prev').onclick = () => shiftMonth(-1);
 $('#next').onclick = () => shiftMonth(1);
 $('#search').oninput = render;
+$('#view-all').onclick = () => { showAll = true; render(); };
+$('#view-month').onclick = () => { showAll = false; render(); };
 
 /* ---------- expense form ---------- */
 const form = $('#expense-form');
@@ -128,7 +136,7 @@ function openExpense(e = null) {
   $('#amount-currency').textContent = `(${currency()})`;
   $('#delete').hidden = !e;
   const today = localDate();
-  field.date.value = e?.date ?? (today.startsWith(month) ? today : `${month}-01`);
+  field.date.value = e?.date ?? (showAll || today.startsWith(month) ? today : `${month}-01`);
   if (e) {
     field.amount.value = (e.cents / 100).toFixed(2);
     field.category.value = e.category;

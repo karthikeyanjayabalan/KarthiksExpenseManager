@@ -31,6 +31,9 @@ button:hover { border-color: var(--muted); }
 .top { display: flex; align-items: center; gap: .25rem; max-width: 1080px; margin: auto; padding: calc(.75rem + env(safe-area-inset-top)) 1rem .5rem; }
 main { max-width: 1080px; margin: auto; padding: .5rem 1rem 2rem; display: grid; gap: 1.5rem; }
 .overview { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; align-self: start; min-width: 0; }
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; margin-bottom: 1rem; background: var(--track); border-radius: 10px; }
+.views button { border-color: transparent; background: none; }
+.views button[aria-pressed=true] { background: var(--surface); font-weight: 600; }
 .month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .month button { width: 44px; font-size: 1.3rem; padding: 0; }
 .total { font-size: 2.4rem; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
