@@ -93,8 +93,9 @@ main { max-width: 1080px; margin: auto; padding: .5rem 1rem 2rem; display: grid;
 .tip { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; max-width: 280px; background: var(--ink); color: var(--bg); font-size: .85rem; padding: .4rem .6rem; border-radius: 6px; }
 
 .entries { min-width: 0; }
-.entries-head { display: flex; gap: .6rem; }
-.entries-head input { flex: 1; min-width: 0; }
+.entries-head { display: flex; flex-wrap: wrap; gap: .6rem; }
+.entries-head input { flex: 1 1 8rem; min-width: 0; }
+.entries-head select { flex: 0 1 auto; min-width: 0; }
 .day { display: flex; justify-content: space-between; font-size: .9rem; font-weight: 400; color: var(--muted); margin: 1.25rem 0 .35rem; padding: 0 .25rem; }
 .entry { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 1rem; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: .7rem .25rem; }
 .entry:hover { background: var(--surface); }
@@ -119,6 +120,7 @@ dialog .check input { width: 20px; min-height: 20px; margin: 0; accent-color: va
 
 @media (min-width: 800px) { main { grid-template-columns: 360px 1fr; gap: 2rem; } main[data-tab=manage] { grid-template-columns: 1fr; } }
 @media (max-width: 480px) {
+  .entries-head select { order: 1; flex-basis: 100%; }
   #expense-form .actions { display: grid; grid-template-columns: 1fr 1fr; }
   #expense-form .grow { display: none; }
 }

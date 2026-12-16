@@ -73,6 +73,26 @@ export function stillToAdd(records, month, currentMonth) {
     .sort((a, b) => a.category.localeCompare(b.category) || a.sub.localeCompare(b.sub));
 }
 
+// The expense list grouped by day. Days are ordered by the chosen sort; within a day,
+// expenses are ordered by category, then subcategory, then largest amount first.
+export const DAY_SORTS = { 'date-desc': 'Newest date first', 'date-asc': 'Oldest date first', 'amount-desc': 'Highest day total first', 'amount-asc': 'Lowest day total first' };
+export function groupDays(expenses, sort = 'date-desc') {
+  const days = new Map();
+  for (const e of expenses) {
+    if (!days.has(e.date)) days.set(e.date, []);
+    days.get(e.date).push(e);
+  }
+  const byCategory = (a, b) => a.category.localeCompare(b.category) || (a.sub ?? '').localeCompare(b.sub ?? '') || b.cents - a.cents;
+  const list = [...days].map(([date, items]) => ({ date, cents: items.reduce((n, e) => n + e.cents, 0), items: items.sort(byCategory) }));
+  const newest = (a, b) => b.date.localeCompare(a.date);
+  const order = {
+    'date-asc': (a, b) => a.date.localeCompare(b.date),
+    'amount-desc': (a, b) => b.cents - a.cents || newest(a, b),
+    'amount-asc': (a, b) => a.cents - b.cents || newest(a, b),
+  }[sort] ?? newest;
+  return list.sort(order);
+}
+
 // Newest edit wins per record; ties resolve the same way on every device.
 export function merge(a, b) {
   const out = { ...a };

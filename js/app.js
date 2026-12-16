@@ -1,9 +1,10 @@
-import { breakdown, breakdownCsv, categoryId, categoryList, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, subId, subList, toCsv } from './core.js';
+import { breakdown, breakdownCsv, categoryId, categoryList, DAY_SORTS, groupDays, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, subId, subList, toCsv } from './core.js';
 import { checkRepo, syncOnce } from './sync.js';
 
 const DATA_KEY = 'karthik-expenses:data';
 const GITHUB_KEY = 'karthik-expenses:github';
 const TAB_KEY = 'karthik-expenses:tab';
+const SORT_KEY = 'karthik-expenses:sort';
 const $ = s => document.querySelector(s);
 
 const stored = localStorage.getItem(DATA_KEY);
@@ -60,10 +61,8 @@ function categoryRow(c, total, max) {
 }
 
 function entryRow(e) {
-  const title = e.sub || e.note || e.category;
-  const details = [e.category, e.sub && e.note].filter(d => d && d !== title).join(' · ');
-  const label = el('span', '', title);
-  if (details) label.append(el('small', '', details));
+  const label = el('span', '', e.sub ? `${e.category} › ${e.sub}` : e.category);
+  if (e.note) label.append(el('small', '', e.note));
   const row = el('button', 'entry', label, el('span', 'amount', money(e.cents)));
   row.type = 'button';
   row.onclick = () => openExpense(e);
@@ -204,24 +203,19 @@ function render() {
   if (!cats.length) $('#categories').append(el('p', 'muted', 'Nothing spent yet.'));
 
   const q = $('#search').value.trim().toLowerCase();
-  const days = new Map();
-  for (const e of items) {
-    if (!`${e.note} ${e.category} ${e.sub ?? ''}`.toLowerCase().includes(q)) continue;
-    if (!days.has(e.date)) days.set(e.date, []);
-    days.get(e.date).push(e);
-  }
-  $('#list').replaceChildren(...[...days].flatMap(([date, list]) => [
+  const days = groupDays(items.filter(e => `${e.note} ${e.category} ${e.sub ?? ''}`.toLowerCase().includes(q)), $('#sort').value);
+  $('#list').replaceChildren(...days.flatMap(day => [
     el('h3', 'day',
-      el('span', '', asDate(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: showAll ? 'numeric' : undefined })),
-      el('span', 'amount', money(sum(list)))),
-    ...list.map(entryRow),
+      el('span', '', asDate(day.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: showAll ? 'numeric' : undefined })),
+      el('span', 'amount', money(day.cents))),
+    ...day.items.map(entryRow),
   ]));
   const todo = showAll ? [] : stillToAdd(records, month, localDate().slice(0, 7))
     .filter(t => `${t.category} ${t.sub}`.toLowerCase().includes(q));
   if (todo.length) {
     $('#list').prepend(el('h3', 'day', el('span', '', 'Still to add this month'), el('span', '', `${todo.length} left`)), ...todo.map(todoRow));
   }
-  if (!days.size && !todo.length) $('#list').append(el('p', 'empty', q ? 'No matching expenses.' : 'No expenses here yet. Select Add expense to record one.'));
+  if (!days.length && !todo.length) $('#list').append(el('p', 'empty', q ? 'No matching expenses.' : 'No expenses here yet. Select Add expense to record one.'));
 }
 
 function shiftMonth(by) {
@@ -232,6 +226,9 @@ function shiftMonth(by) {
 $('#prev').onclick = () => shiftMonth(-1);
 $('#next').onclick = () => shiftMonth(1);
 $('#search').oninput = render;
+$('#sort').append(...Object.entries(DAY_SORTS).map(([value, text]) => Object.assign(document.createElement('option'), { value, text })));
+$('#sort').value = DAY_SORTS[localStorage.getItem(SORT_KEY)] ? localStorage.getItem(SORT_KEY) : 'date-desc';
+$('#sort').onchange = () => { localStorage.setItem(SORT_KEY, $('#sort').value); render(); };
 function showTab(name) {
   tab = name;
   localStorage.setItem(TAB_KEY, name);

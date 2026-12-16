@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, toCsv } from '../js/core.js';
+import { groupDays, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, toCsv } from '../js/core.js';
 import { checkRepo, syncOnce } from '../js/sync.js';
 
 const expense = (id, note = '') => ({ id, type: 'expense', cents: 1250, category: 'Food', date: '2026-12-14', note });
@@ -144,4 +144,18 @@ test('categoryList adds, hides and keeps used categories; subList merges added a
   assert.deepEqual(subList(r, 'Car'), [{ name: 'Fuel', count: 2, saved: false }, { name: 'Wash', count: 0, saved: true }]);
   // A synced file with the new record types and a custom category on an expense still loads.
   assert.equal(Object.keys(parseData(serialize(r))).length, Object.keys(r).length);
+});
+
+test('days sort, and each day lists by category then subcategory', () => {
+  const e = (date, cents, category, sub) => ({ date, cents, category, sub });
+  const items = [e('2026-12-01', 500, 'Utility', 'Water'), e('2026-12-01', 900, 'Car', 'Petrol'), e('2026-12-01', 100, 'Utility', 'Electricity'),
+    e('2026-12-09', 2000, 'Car', 'Petrol'), e('2026-11-20', 300, 'Car')];
+  const dates = sort => groupDays(items, sort).map(d => d.date);
+  assert.deepEqual(dates(), ['2026-12-09', '2026-12-01', '2026-11-20']);
+  assert.deepEqual(dates('date-asc'), ['2026-11-20', '2026-12-01', '2026-12-09']);
+  assert.deepEqual(dates('amount-desc'), ['2026-12-09', '2026-12-01', '2026-11-20']);
+  assert.deepEqual(dates('amount-asc'), ['2026-11-20', '2026-12-01', '2026-12-09']);
+  const dec1 = groupDays(items).find(d => d.date === '2026-12-01');
+  assert.equal(dec1.cents, 1500);
+  assert.deepEqual(dec1.items.map(x => `${x.category}/${x.sub}`), ['Car/Petrol', 'Utility/Electricity', 'Utility/Water']);
 });
