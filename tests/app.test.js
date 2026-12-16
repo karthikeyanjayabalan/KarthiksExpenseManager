@@ -159,3 +159,11 @@ test('days sort, and each day lists by category then subcategory', () => {
   assert.equal(dec1.cents, 1500);
   assert.deepEqual(dec1.items.map(x => `${x.category}/${x.sub}`), ['Car/Petrol', 'Utility/Electricity', 'Utility/Water']);
 });
+
+test('by category: categories A to Z, then subcategory, then newest first', () => {
+  const e = (date, cents, category, sub) => ({ date, cents, category, sub });
+  const groups = groupDays([e('2026-12-01', 500, 'Utility', 'Water'), e('2026-12-09', 2000, 'Car', 'Petrol'),
+    e('2026-12-01', 900, 'Car', 'Petrol'), e('2026-11-20', 300, 'Car', 'Darb')], 'category');
+  assert.deepEqual(groups.map(g => [g.category, g.cents]), [['Car', 3200], ['Utility', 500]]);
+  assert.deepEqual(groups[0].items.map(x => `${x.sub} ${x.date}`), ['Darb 2026-11-20', 'Petrol 2026-12-09', 'Petrol 2026-12-01']);
+});

@@ -60,9 +60,13 @@ function categoryRow(c, total, max) {
   return el('div', 'cat', el('div', 'cat-row', el('span', '', c.name), el('span', 'amount', money(c.spent))), el('div', 'track', fill), note);
 }
 
-function entryRow(e) {
-  const label = el('span', '', e.sub ? `${e.category} › ${e.sub}` : e.category);
-  if (e.note) label.append(el('small', '', e.note));
+const dayName = date => asDate(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: showAll ? 'numeric' : undefined });
+
+// Under a date heading a row names its category and subcategory; under a category heading, its subcategory and date.
+function entryRow(e, byCategory = false) {
+  const label = el('span', '', byCategory ? e.sub || 'No subcategory' : e.sub ? `${e.category} › ${e.sub}` : e.category);
+  const details = byCategory ? [dayName(e.date), e.note] : [e.note];
+  if (details.some(Boolean)) label.append(el('small', '', details.filter(Boolean).join(' · ')));
   const row = el('button', 'entry', label, el('span', 'amount', money(e.cents)));
   row.type = 'button';
   row.onclick = () => openExpense(e);
@@ -204,11 +208,9 @@ function render() {
 
   const q = $('#search').value.trim().toLowerCase();
   const days = groupDays(items.filter(e => `${e.note} ${e.category} ${e.sub ?? ''}`.toLowerCase().includes(q)), $('#sort').value);
-  $('#list').replaceChildren(...days.flatMap(day => [
-    el('h3', 'day',
-      el('span', '', asDate(day.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: showAll ? 'numeric' : undefined })),
-      el('span', 'amount', money(day.cents))),
-    ...day.items.map(entryRow),
+  $('#list').replaceChildren(...days.flatMap(group => [
+    el('h3', 'day', el('span', '', group.category ?? dayName(group.date)), el('span', 'amount', money(group.cents))),
+    ...group.items.map(e => entryRow(e, !!group.category)),
   ]));
   const todo = showAll ? [] : stillToAdd(records, month, localDate().slice(0, 7))
     .filter(t => `${t.category} ${t.sub}`.toLowerCase().includes(q));
