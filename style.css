@@ -112,9 +112,10 @@ body:has(main[data-tab=expenses][data-summary=false]) main { flex: 1; min-height
 body:has(main[data-tab=expenses]) .entries { display: flex; flex-direction: column; min-height: 0; }
 body:has(main[data-tab=expenses]) .entries > * { flex-shrink: 0; }
 body:has(main[data-tab=expenses]) .table-wrap { flex: 0 1 auto; min-height: 0; max-height: none; }
-.expense-table thead { position: sticky; top: 0; z-index: 2; box-shadow: 0 1px 0 var(--line); }
-.expense-table { width: 100%; border-collapse: collapse; font-size: .95rem; border: 1px solid var(--line); }
-.expense-table th, .expense-table td { text-align: left; padding: .6rem .5rem; border: 1px solid var(--line); vertical-align: top; }
+/* Separate borders, so the pinned headings carry their own lines and fully cover the rows scrolling under them. */
+.expense-table thead { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+.expense-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .95rem; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.expense-table th, .expense-table td { text-align: left; padding: .6rem .5rem; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: top; }
 .expense-table thead th { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; background: var(--surface); }
 .expense-table .amount { text-align: right; }
 .expense-table .date { white-space: nowrap; }
