@@ -85,7 +85,8 @@ function todoRow(item) {
 // Column filters. Choices list what the current period holds, plus a still-selected value that is no longer there.
 const ANY = '\u0000any', NONE = '\u0000none';
 function fillChoices(select, names, allLabel) {
-  const keep = select.value || ANY;
+  const keep = select.dataset.want ?? (select.value || ANY); // want: a value set before its option exists
+  delete select.dataset.want;
   const values = [...new Set([...names, ...(keep === ANY ? [] : [keep])])].sort((a, b) => a.localeCompare(b));
   select.replaceChildren(...[[ANY, allLabel], ...values.map(v => [v, v === NONE ? '(None)' : v])]
     .map(([value, text]) => Object.assign(document.createElement('option'), { value, text })));
@@ -102,7 +103,7 @@ function columnFilters(items) {
   $('#f-amount').setAttribute('aria-invalid', amount === false);
   const active = cat !== ANY || sub !== ANY || date || note || amount;
   $('#clear-filters').hidden = !active && amount !== false;
-  const byName = x => (cat === ANY || x.category === cat) && (sub === ANY || (x.sub || NONE) === sub);
+  const byName = x => (cat === ANY || x.category === cat) && (sub === ANY || (x.sub || NONE).toLowerCase() === sub.toLowerCase());
   return {
     expense: e => byName(e) && (!amount || amount(e.cents)) && (!note || (e.note ?? '').toLowerCase().includes(note))
       && (!date || [e.date, shortDate(e.date), dayName(e.date)].some(d => d.toLowerCase().includes(date))),
@@ -134,7 +135,7 @@ function tile(label, value, detail = '') {
 function barRow(className, name, cents, max, describe) {
   const fill = el('div', 'bar');
   fill.style.width = `${Math.max(0.5, cents / max * 100)}%`;
-  const row = el(className === 'sub-row' ? 'div' : 'button', `bar-row ${className}`,
+  const row = el('button', `bar-row ${className}`,
     el('span', 'bar-name', name), el('div', 'bar-track', fill), el('span', 'amount', money(cents)));
   row.dataset.tip = describe;
   return row;
@@ -167,6 +168,8 @@ function renderDashboard(items, total) {
         const name = s.name || 'No subcategory';
         const r = barRow('sub-row', name, s.cents, subMax, `${name}: ${money(s.cents)}, ${share(s.cents, c.cents)} of ${c.name}, ${plural(s.count, 'expense')}`);
         r.append(el('span', 'sub-share muted', `${share(s.cents, c.cents)} · ${plural(s.count, 'expense')}`));
+        r.setAttribute('aria-label', `${name}: ${money(s.cents)}. Show these expenses`);
+        r.onclick = () => showFiltered(c.name, s.name || NONE);
         return r;
       }));
     return [row, detail];
@@ -293,11 +296,20 @@ new ResizeObserver(fitScrollBar).observe($('#list'));
 for (const id of ['#f-date', '#f-note', '#f-amount']) $(id).oninput = render;
 $('#f-category').onchange = () => { $('#f-sub').value = ANY; render(); };
 $('#f-sub').onchange = render;
-$('#clear-filters').onclick = () => {
+function clearFilters() {
   for (const id of ['#f-date', '#f-note', '#f-amount']) $(id).value = '';
   $('#f-category').value = $('#f-sub').value = ANY;
-  render();
-};
+}
+$('#clear-filters').onclick = () => { clearFilters(); render(); };
+// From the dashboard: the Expenses tab, same period, filtered to one category and subcategory.
+function showFiltered(category, sub) {
+  clearFilters();
+  $('#search').value = '';
+  $('#f-category').dataset.want = category;
+  $('#f-sub').dataset.want = sub;
+  $('.table-wrap').scrollTo(0, 0);
+  showTab('expenses');
+}
 $('#toggle-summary').onclick = () => {
   localStorage.setItem(SUMMARY_KEY, localStorage.getItem(SUMMARY_KEY) === 'shown' ? 'hidden' : 'shown');
   render();

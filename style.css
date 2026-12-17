@@ -85,6 +85,8 @@ main { padding: .5rem clamp(1rem, 2vw, 2rem) 2rem; display: grid; gap: 1.5rem; }
 .subs { padding: .5rem .25rem .75rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--surface); }
 .subs > .muted { margin-bottom: .35rem; }
 .sub-row { padding: .35rem 0; font-size: .9rem; grid-template-columns: minmax(5rem, 8rem) 1fr auto; }
+.sub-row { border: 0; border-radius: 6px; background: none; min-height: 0; padding: .35rem .25rem; cursor: pointer; }
+.sub-row:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .sub-row .bar { height: 8px; opacity: .7; }
 .sub-share { grid-column: 1 / -1; margin-top: -.3rem; font-size: .8rem; }
 @media (max-width: 600px) {
@@ -123,7 +125,7 @@ body:has(main[data-tab=expenses]) .table-wrap { flex: 0 1 auto; min-height: 0; m
 .filters input, .filters select { width: 100%; min-width: 4.5rem; min-height: 36px; padding: .25rem .45rem; font-size: .85rem; }
 .filters input[aria-invalid=true] { border-color: var(--bad); }
 .expense-table td.empty { text-align: center; padding: 2.5rem 1rem; }
-#clear-filters { margin-top: .6rem; }
+#clear-filters { margin-top: .6rem; align-self: flex-start; }
 /* Hide only the table's bottom scroll bar; the copy under the filters replaces it. */
 .table-wrap::-webkit-scrollbar { width: 10px; height: 0; }
 .table-wrap::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; }
