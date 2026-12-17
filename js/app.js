@@ -272,6 +272,24 @@ function shiftMonth(by) {
 $('#prev').onclick = () => shiftMonth(-1);
 $('#next').onclick = () => shiftMonth(1);
 $('#search').oninput = render;
+
+// The table's own scroll bar is hidden; a copy sits under the filter row, where it is easy to reach.
+const tableWrap = $('.table-wrap'), hbar = $('#hbar');
+function fitScrollBar() {
+  const row = hbar.closest('tr');
+  row.hidden = true;
+  const overflow = tableWrap.scrollWidth > tableWrap.clientWidth + 1;
+  if (!overflow) return;
+  row.hidden = false;
+  hbar.style.width = `${tableWrap.clientWidth}px`;
+  hbar.firstChild.style.width = `${tableWrap.scrollWidth}px`;
+  hbar.scrollLeft = tableWrap.scrollLeft;
+}
+const follow = (from, to) => () => { if (Math.abs(to.scrollLeft - from.scrollLeft) >= 1) to.scrollLeft = from.scrollLeft; };
+hbar.onscroll = follow(hbar, tableWrap);
+tableWrap.onscroll = follow(tableWrap, hbar);
+new ResizeObserver(fitScrollBar).observe(tableWrap);
+new ResizeObserver(fitScrollBar).observe($('#list'));
 for (const id of ['#f-date', '#f-note', '#f-amount']) $(id).oninput = render;
 $('#f-category').onchange = () => { $('#f-sub').value = ANY; render(); };
 $('#f-sub').onchange = render;
