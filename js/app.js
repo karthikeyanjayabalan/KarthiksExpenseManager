@@ -62,24 +62,31 @@ function categoryRow(c, total, max) {
 
 const dayName = date => asDate(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: showAll ? 'numeric' : undefined });
 
-// Under a date heading a row names its category and subcategory; under a category heading, its subcategory and date.
-function entryRow(e, byCategory = false) {
-  const label = el('span', '', byCategory ? e.sub || 'No subcategory' : e.sub ? `${e.category} › ${e.sub}` : e.category);
-  const details = byCategory ? [dayName(e.date), e.note] : [e.note];
-  if (details.some(Boolean)) label.append(el('small', '', details.filter(Boolean).join(' · ')));
-  const row = el('button', 'entry', label, el('span', 'amount', money(e.cents)));
-  row.type = 'button';
-  row.onclick = () => openExpense(e);
+// Each expense is one table row; select it (click, Enter or Space) to edit it.
+function tableRow(className, cells, open) {
+  const row = el('tr', className, ...cells.map(([cls, text]) => el('td', cls, text)));
+  row.tabIndex = 0;
+  row.onclick = open;
+  row.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } };
   return row;
+}
+const shortDate = date => asDate(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: showAll ? 'numeric' : undefined });
+
+function entryRow(e) {
+  return tableRow('entry', [['date', shortDate(e.date)], ['', e.category], ['', e.sub || ''], ['note', e.note || ''], ['amount', money(e.cents)]], () => openExpense(e));
 }
 
 function todoRow(item) {
-  const label = el('span', '', item.sub || item.category);
-  if (item.sub) label.append(el('small', '', item.category));
-  const row = el('button', 'entry todo', label, el('span', 'amount', money(0)));
-  row.type = 'button';
-  row.onclick = () => openExpense(null, { ...item, date: `${month}-01` });
-  return row;
+  return tableRow('entry todo', [['date', ''], ['', item.category], ['', item.sub || ''], ['note', 'Not added yet'], ['amount', money(0)]],
+    () => openExpense(null, { ...item, date: `${month}-01` }));
+}
+
+// A heading row for a group of rows (a day, a category, or the still-to-add list) with its total.
+function groupRow(name, total) {
+  const head = el('th', '', name);
+  head.colSpan = 4;
+  head.scope = 'rowgroup';
+  return el('tr', 'day', head, el('td', 'amount', total));
 }
 
 /* ---------- dashboard ---------- */
@@ -208,16 +215,17 @@ function render() {
 
   const q = $('#search').value.trim().toLowerCase();
   const days = groupDays(items.filter(e => `${e.note} ${e.category} ${e.sub ?? ''}`.toLowerCase().includes(q)), $('#sort').value);
-  $('#list').replaceChildren(...days.flatMap(group => [
-    el('h3', 'day', el('span', '', group.category ?? dayName(group.date)), el('span', 'amount', money(group.cents))),
-    ...group.items.map(e => entryRow(e, !!group.category)),
-  ]));
   const todo = showAll ? [] : stillToAdd(records, month, localDate().slice(0, 7))
     .filter(t => `${t.category} ${t.sub}`.toLowerCase().includes(q));
-  if (todo.length) {
-    $('#list').prepend(el('h3', 'day', el('span', '', 'Still to add this month'), el('span', '', `${todo.length} left`)), ...todo.map(todoRow));
+  const groups = days.map(group => el('tbody', '', groupRow(group.category ?? dayName(group.date), money(group.cents)), ...group.items.map(entryRow)));
+  if (todo.length) groups.unshift(el('tbody', 'todo-group', groupRow('Still to add this month', `${todo.length} left`), ...todo.map(todoRow)));
+  if (!groups.length) {
+    $('#list').replaceChildren(el('p', 'empty', q ? 'No matching expenses.' : 'No expenses here yet. Select Add expense to record one.'));
+    return;
   }
-  if (!days.length && !todo.length) $('#list').append(el('p', 'empty', q ? 'No matching expenses.' : 'No expenses here yet. Select Add expense to record one.'));
+  const head = el('thead', '', el('tr', '', ...[['date', 'Date'], ['', 'Category'], ['', 'Subcategory'], ['note', 'Notes'], ['amount', 'Amount']]
+    .map(([cls, text]) => Object.assign(el('th', cls, text), { scope: 'col' }))));
+  $('#list').replaceChildren(el('div', 'table-wrap', el('table', 'expense-table', head, ...groups)));
 }
 
 function shiftMonth(by) {
