@@ -96,7 +96,20 @@ main { padding: .5rem clamp(1rem, 2vw, 2rem) 2rem; display: grid; gap: 1.5rem; }
 .entries-head { display: flex; flex-wrap: wrap; gap: .6rem; }
 .entries-head input { flex: 1 1 8rem; min-width: 0; }
 .entries-head select { flex: 0 1 auto; min-width: 0; }
-.table-wrap { overflow-x: auto; margin-top: 1rem; }
+.table-wrap { overflow: auto; margin-top: 1rem; max-height: 75dvh; }
+/* On the Expenses tab the page itself doesn't scroll: the table fills the rest of the screen and scrolls inside,
+   so the column headings and filters stay in view. */
+body:has(main[data-tab=expenses][data-summary=false]) { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+body:has(main[data-tab=expenses][data-summary=false]) main { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+@media (min-width: 800px) {
+  body:has(main[data-tab=expenses]) { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  body:has(main[data-tab=expenses]) main { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  main[data-tab=expenses] .overview { max-height: 100%; overflow: auto; }
+}
+body:has(main[data-tab=expenses]) .entries { display: flex; flex-direction: column; min-height: 0; }
+body:has(main[data-tab=expenses]) .entries > * { flex-shrink: 0; }
+body:has(main[data-tab=expenses]) .table-wrap { flex: 0 1 auto; min-height: 0; max-height: none; }
+.expense-table thead { position: sticky; top: 0; z-index: 2; box-shadow: 0 1px 0 var(--line); }
 .expense-table { width: 100%; border-collapse: collapse; font-size: .95rem; border: 1px solid var(--line); }
 .expense-table th, .expense-table td { text-align: left; padding: .6rem .5rem; border: 1px solid var(--line); vertical-align: top; }
 .expense-table thead th { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; background: var(--surface); }
@@ -109,8 +122,9 @@ main { padding: .5rem clamp(1rem, 2vw, 2rem) 2rem; display: grid; gap: 1.5rem; }
 .filters input[aria-invalid=true] { border-color: var(--bad); }
 .expense-table td.empty { text-align: center; padding: 2.5rem 1rem; }
 #clear-filters { margin-top: .6rem; }
-.table-wrap { scrollbar-width: none; }
-.table-wrap::-webkit-scrollbar { display: none; }
+/* Hide only the table's bottom scroll bar; the copy under the filters replaces it. */
+.table-wrap::-webkit-scrollbar { width: 10px; height: 0; }
+.table-wrap::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; }
 .expense-table .hscroll td { padding: 0; background: var(--surface); }
 .hbar { position: sticky; left: 0; overflow-x: auto; overflow-y: hidden; }
 .hbar > div { height: 1px; }
@@ -151,7 +165,9 @@ dialog .check input { width: 20px; min-height: 20px; margin: 0; accent-color: va
   .total { font-size: 1.8rem; }
   .tiles { grid-template-columns: repeat(4, 1fr); }
   .bar-row, .tile, .entry, .day { break-inside: avoid; }
-  .table-wrap { overflow: visible; }
+  .table-wrap { overflow: visible; max-height: none !important; }
+  body { height: auto !important; overflow: visible !important; display: block !important; }
+  .expense-table thead { position: static; }
   .bar, .fill { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .cat-bar .bar-name::before { content: none; }
   .subs { background: none; }
