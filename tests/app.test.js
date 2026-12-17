@@ -182,3 +182,34 @@ test('amount column filter', async () => {
   assert.deepEqual(pass('9.99', all), [999]);
   for (const bad of ['abc', '>', '30-10', '1-2-3', '>>5']) assert.equal(amountFilter(bad), false, bad);
 });
+
+test('renaming a category or subcategory moves its expenses, budget, monthly items and subcategories', async () => {
+  const { renameCategory, renameSub, categoryList, subList, categoryId, subId } = await import('../js/core.js');
+  let r = {};
+  r = put(r, { id: 'e1', type: 'expense', cents: 100, category: 'Car', sub: 'Fuel', date: '2026-12-01', note: '' });
+  r = put(r, { id: 'e2', type: 'expense', cents: 200, category: 'Food', sub: 'Fuel', date: '2026-12-01', note: '' });
+  r = put(r, { id: subId('Car', 'Wash'), type: 'sub', category: 'Car', name: 'Wash' });
+  r = put(r, { id: 'budget:Car', type: 'budget', category: 'Car', cents: 5000 });
+  r = put(r, { id: monthlyId('Car', 'Fuel'), type: 'monthly', category: 'Car', sub: 'Fuel' });
+  const apply = changes => changes.reduce((all, c) => put(all, c), r);
+
+  const v = apply(renameCategory(r, 'Car', 'Vehicle'));
+  assert.ok(categoryList(v).includes('Vehicle') && !categoryList(v).includes('Car'));
+  assert.equal(v.e1.category, 'Vehicle');
+  assert.equal(v.e2.category, 'Food', 'other categories untouched');
+  assert.deepEqual(subList(v, 'Vehicle').map(s => s.name), ['Fuel', 'Wash']);
+  assert.ok(v['budget:Car'].deleted && v['budget:Vehicle'].cents === 5000);
+  assert.ok(v[monthlyId('Car', 'Fuel')].deleted && v[monthlyId('Vehicle', 'Fuel')].sub === 'Fuel');
+  assert.ok(v[subId('Car', 'Wash')].deleted && !v[subId('Vehicle', 'Wash')].deleted);
+  assert.ok(!v[categoryId('vehicle')].hidden);
+
+  const c = apply(renameCategory(r, 'Car', 'car'));
+  assert.ok(categoryList(c).includes('car') && !categoryList(c).includes('Car'), 'a change of case renames');
+
+  const s = apply(renameSub(r, 'Car', 'fuel', 'Petrol'));
+  assert.equal(s.e1.sub, 'Petrol');
+  assert.equal(s.e2.sub, 'Fuel', 'same subcategory name in another category untouched');
+  assert.ok(s[monthlyId('Car', 'Fuel')].deleted && s[monthlyId('Car', 'Petrol')].sub === 'Petrol');
+  const w = apply(renameSub(r, 'Car', 'Wash', 'Cleaning'));
+  assert.ok(w[subId('Car', 'Wash')].deleted && w[subId('Car', 'Cleaning')].name === 'Cleaning');
+});

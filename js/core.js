@@ -64,6 +64,37 @@ export function subList(records, category) {
 // Monthly items are expenses expected every month, identified by category and subcategory.
 export const monthlyId = (category, sub = '') => `monthly:${category}:${sub.toLowerCase()}`;
 
+// Renaming. Each returns the records to change so that every expense, budget, monthly item and saved
+// subcategory under the old name moves to the new one. Names compare without case, as the lists do.
+const same = (a, b) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+// Re-key a record: when its id changes the old one is deleted, so other devices drop it too.
+const move = (old, next) => (old.id === next.id ? [next] : [{ id: old.id, type: old.type, deleted: true }, next]);
+const strip = ({ updatedAt, ...r }) => r;
+
+export function renameCategory(records, from, to) {
+  const changes = [];
+  for (const r of Object.values(records).filter(r => !r.deleted)) {
+    if (r.type === 'expense' && same(r.category, from)) changes.push({ ...strip(r), category: to });
+    else if (r.type === 'sub' && same(r.category, from)) changes.push(...move(r, { ...strip(r), id: subId(to, r.name), category: to }));
+    else if (r.type === 'budget' && same(r.category, from)) changes.push(...move(r, { ...strip(r), id: `budget:${to}`, category: to }));
+    else if (r.type === 'monthly' && same(r.category, from)) changes.push(...move(r, { ...strip(r), id: monthlyId(to, r.sub), category: to }));
+  }
+  // Hide the old name (built-in names can't be deleted), unless only its case changed.
+  if (categoryId(from) !== categoryId(to)) changes.push({ id: categoryId(from), type: 'category', name: from, hidden: true });
+  changes.push({ id: categoryId(to), type: 'category', name: to });
+  return changes;
+}
+
+export function renameSub(records, category, from, to) {
+  const changes = [];
+  for (const r of Object.values(records).filter(r => !r.deleted && same(r.category, category))) {
+    if (r.type === 'expense' && same(r.sub, from)) changes.push({ ...strip(r), sub: to });
+    else if (r.type === 'sub' && same(r.name, from)) changes.push(...move(r, { ...strip(r), id: subId(category, to), name: to }));
+    else if (r.type === 'monthly' && r.sub && same(r.sub, from)) changes.push(...move(r, { ...strip(r), id: monthlyId(r.category, to), sub: to }));
+  }
+  return changes;
+}
+
 // Items not yet recorded in the given month. Only the current month has any.
 export function stillToAdd(records, month, currentMonth) {
   if (month !== currentMonth) return [];

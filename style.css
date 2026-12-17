@@ -60,7 +60,9 @@ main { padding: .5rem clamp(1rem, 2vw, 2rem) 2rem; display: grid; gap: 1.5rem; }
 .cat-body > .danger { justify-self: start; margin-top: .25rem; }
 .sub-item { display: flex; align-items: center; gap: .75rem; border-bottom: 1px solid var(--line); min-height: 44px; }
 .sub-item > span:first-child { margin-right: auto; overflow-wrap: anywhere; }
-.sub-item .danger { padding: .3rem .5rem; }
+.sub-item .danger, .sub-item .quiet { padding: .3rem .5rem; }
+.cat-body > .cat-rename { justify-self: start; }
+.rename-box { padding: .4rem 0; border-bottom: 1px solid var(--line); }
 
 .dashboard { min-width: 0; }
 .chart-head { display: flex; align-items: center; gap: .5rem; margin: 1.5rem 0 .25rem; }

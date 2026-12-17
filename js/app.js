@@ -1,4 +1,4 @@
-import { amountFilter, breakdown, breakdownCsv, categoryId, categoryList, DAY_SORTS, groupDays, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, subId, subList, toCsv } from './core.js';
+import { amountFilter, breakdown, breakdownCsv, categoryId, categoryList, DAY_SORTS, groupDays, merge, monthlyId, parseAmount, parseData, put, renameCategory, renameSub, serialize, stillToAdd, subId, subList, toCsv } from './core.js';
 import { checkRepo, syncOnce } from './sync.js';
 
 const DATA_KEY = 'karthik-expenses:data';
@@ -396,6 +396,47 @@ $('#delete').onclick = () => {
 /* ---------- categories page ---------- */
 const openCats = new Set(); // categories showing their subcategories
 const cleanName = text => text.trim().replace(/\s+/g, ' ');
+let renaming = null; // { category } or { category, sub } while its rename form is open
+
+// The inline form that replaces a name while it is being renamed.
+function renameForm(current, label, taken, save) {
+  const input = el('input');
+  const first = renaming.draft === undefined; // a re-render (say, after a sync) keeps what was typed
+  input.value = first ? current : renaming.draft;
+  input.oninput = () => { renaming.draft = input.value; };
+  input.maxLength = 40;
+  input.autocomplete = 'off';
+  input.setAttribute('aria-label', label);
+  const cancel = el('button', 'quiet', 'Cancel');
+  cancel.type = 'button';
+  cancel.onclick = () => { renaming = null; render(); };
+  const error = el('p', 'error');
+  error.setAttribute('role', 'alert');
+  const form = el('form', 'add-row rename', input, el('button', 'primary', 'Save'), cancel);
+  form.noValidate = true;
+  form.onkeydown = ev => { if (ev.key === 'Escape') cancel.onclick(); };
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const name = cleanName(input.value);
+    if (!name) { error.textContent = 'Type a name first.'; input.focus(); return; }
+    if (name === current) { cancel.onclick(); return; }
+    const clash = taken.find(t => t.toLowerCase() === name.toLowerCase() && t.toLowerCase() !== current.toLowerCase());
+    if (clash) { error.textContent = `${clash} already exists. Choose another name.`; input.focus(); return; }
+    renaming = null;
+    save(name);
+  };
+  renaming.draft = input.value;
+  if (first) queueMicrotask(() => { input.focus(); input.select(); });
+  return el('div', 'rename-box', form, error);
+}
+
+function renameButton(label, action) {
+  const b = el('button', 'quiet', 'Rename');
+  b.type = 'button';
+  b.setAttribute('aria-label', label);
+  b.onclick = action;
+  return b;
+}
 
 function renderManage() {
   const list = categoryList(records);
@@ -411,7 +452,11 @@ function renderManage() {
       el('span', 'muted', `${plural(used, 'expense')} · ${plural(subs.length, 'subcategory', 'subcategories')}`)));
 
     const rows = subs.map(s => {
-      const row = el('div', 'sub-item', el('span', '', s.name), el('span', 'muted', plural(s.count, 'expense')));
+      if (renaming?.category === name && renaming.sub === s.name) {
+        return renameForm(s.name, `New name for ${s.name}`, subs.map(x => x.name), to => commit(...renameSub(records, name, s.name, to)));
+      }
+      const row = el('div', 'sub-item', el('span', '', s.name), el('span', 'muted', plural(s.count, 'expense')),
+        renameButton(`Rename ${s.name}`, () => { renaming = { category: name, sub: s.name }; render(); }));
       if (!s.count) row.append(removeButton(`Remove ${s.name}`, () => commit({ id: subId(name, s.name), type: 'sub', deleted: true })));
       return row;
     });
@@ -437,6 +482,17 @@ function renderManage() {
       $(`#category-list details[data-name="${CSS.escape(name)}"] input`)?.focus();
     };
     const body = el('div', 'cat-body', ...rows, add, error);
+    if (renaming?.category === name && !renaming.sub) {
+      body.prepend(renameForm(name, `New name for the ${name} category`, list, to => {
+        openCats.delete(name);
+        openCats.add(to);
+        commit(...renameCategory(records, name, to));
+      }));
+    } else {
+      body.prepend(renameButton(`Rename the ${name} category`, () => { renaming = { category: name }; openCats.add(name); render(); }));
+      body.firstChild.textContent = 'Rename category';
+      body.firstChild.classList.add('cat-rename');
+    }
     if (!used) {
       body.append(removeButton(`Remove the ${name} category`, () => {
         if (!confirm(`Remove the ${name} category on all your devices?`)) return;
