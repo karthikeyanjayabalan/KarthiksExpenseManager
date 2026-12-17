@@ -137,7 +137,7 @@ function barRow(className, name, cents, max, describe) {
   fill.style.width = `${Math.max(0.5, cents / max * 100)}%`;
   const row = el('button', `bar-row ${className}`,
     el('span', 'bar-name', name), el('div', 'bar-track', fill), el('span', 'amount', money(cents)));
-  row.dataset.tip = describe;
+  row.setAttribute('aria-label', describe);
   return row;
 }
 
@@ -158,7 +158,6 @@ function renderDashboard(items, total) {
       `${c.name}: ${money(c.cents)}, ${share(c.cents, total)} of spending, ${plural(c.count, 'expense')}`);
     row.type = 'button';
     row.setAttribute('aria-expanded', open);
-    row.setAttribute('aria-label', row.dataset.tip);
     row.onclick = () => { open ? opened.delete(c.name) : opened.add(c.name); render(); };
     if (!open) return [row];
     const subMax = Math.max(1, ...c.subs.map(s => s.cents));
@@ -200,18 +199,6 @@ addEventListener('beforeprint', () => {
 });
 addEventListener('afterprint', () => { printing = false; render(); });
 
-// Hover details for a mouse; touch and keyboard get the same text from the expanded row and its label.
-const tip = $('#tip');
-$('#chart').addEventListener('pointermove', ev => {
-  const row = ev.pointerType === 'mouse' && ev.target.closest('[data-tip]');
-  if (!row) { tip.hidden = true; return; }
-  tip.textContent = row.dataset.tip;
-  tip.hidden = false;
-  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8);
-  const y = ev.clientY + 18 + tip.offsetHeight > innerHeight ? ev.clientY - tip.offsetHeight - 10 : ev.clientY + 18;
-  tip.style.transform = `translate(${x}px, ${y}px)`;
-});
-$('#chart').addEventListener('pointerleave', () => { tip.hidden = true; });
 
 function render() {
   const items = expenses().filter(e => showAll || e.date.startsWith(month));

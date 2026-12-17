@@ -94,7 +94,6 @@ main { padding: .5rem clamp(1rem, 2vw, 2rem) 2rem; display: grid; gap: 1.5rem; }
   .bar-track { grid-column: 1 / -1; grid-row: 2; }
   .sub-share { grid-row: 3; margin-top: 0; }
 }
-.tip { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; max-width: 280px; background: var(--ink); color: var(--bg); font-size: .85rem; padding: .4rem .6rem; border-radius: 6px; }
 
 .entries { min-width: 0; }
 .entries-head { display: flex; flex-wrap: wrap; gap: .6rem; }
@@ -162,7 +161,7 @@ dialog .check input { width: 20px; min-height: 20px; margin: 0; accent-color: va
 @media print {
   :root { color-scheme: light; --bg: #fff; --surface: #fff; --ink: #000; --muted: #444; --line: #ccc; --track: #eee; --accent: #2a78d6; }
   body { font-size: 12pt; }
-  .top, .tabs, .overview .views, #month-nav, .chart-head button, #chart-hint, .tip, .entries-head, dialog { display: none !important; }
+  .top, .tabs, .overview .views, #month-nav, .chart-head button, #chart-hint, .entries-head, dialog { display: none !important; }
   .print-only { display: block; font-weight: 650; font-size: 1.1rem; }
   main { display: block; max-width: none; padding: 0; }
   .overview { border: 0; padding: 0 0 1rem; }
