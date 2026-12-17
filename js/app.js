@@ -5,6 +5,7 @@ const DATA_KEY = 'karthik-expenses:data';
 const GITHUB_KEY = 'karthik-expenses:github';
 const TAB_KEY = 'karthik-expenses:tab';
 const SORT_KEY = 'karthik-expenses:sort';
+const SUMMARY_KEY = 'karthik-expenses:summary';
 const $ = s => document.querySelector(s);
 
 const stored = localStorage.getItem(DATA_KEY);
@@ -186,7 +187,12 @@ function render() {
   const dash = tab === 'dashboard';
   for (const t of ['expenses', 'dashboard', 'manage']) $(`#tab-${t}`).setAttribute('aria-pressed', tab === t);
   document.querySelector('main').dataset.tab = tab;
-  $('.overview').hidden = tab === 'manage';
+  // On the Expenses tab the summary pane is hidden unless the person chose to show it.
+  const summary = tab === 'dashboard' || (tab === 'expenses' && localStorage.getItem(SUMMARY_KEY) === 'shown');
+  document.querySelector('main').dataset.summary = summary;
+  $('.overview').hidden = !summary;
+  $('#toggle-summary').setAttribute('aria-expanded', summary);
+  $('#toggle-summary').textContent = summary ? 'Hide summary' : 'Show summary';
   $('.entries').hidden = tab !== 'expenses';
   $('#overview-cats').hidden = dash;
   $('#dashboard').hidden = !dash;
@@ -236,6 +242,10 @@ function shiftMonth(by) {
 $('#prev').onclick = () => shiftMonth(-1);
 $('#next').onclick = () => shiftMonth(1);
 $('#search').oninput = render;
+$('#toggle-summary').onclick = () => {
+  localStorage.setItem(SUMMARY_KEY, localStorage.getItem(SUMMARY_KEY) === 'shown' ? 'hidden' : 'shown');
+  render();
+};
 $('#sort').append(...Object.entries(DAY_SORTS).map(([value, text]) => Object.assign(document.createElement('option'), { value, text })));
 $('#sort').value = DAY_SORTS[localStorage.getItem(SORT_KEY)] ? localStorage.getItem(SORT_KEY) : 'date-desc';
 $('#sort').onchange = () => { localStorage.setItem(SORT_KEY, $('#sort').value); render(); };

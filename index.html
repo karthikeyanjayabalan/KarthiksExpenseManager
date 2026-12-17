@@ -25,7 +25,7 @@
 </div></nav>
 <main>
   <p id="print-title" class="print-only"></p>
-  <section class="overview" aria-label="Overview">
+  <section id="overview" class="overview" aria-label="Overview">
     <div class="views" role="group" aria-label="Period">
       <button id="view-all" type="button">All time</button>
       <button id="view-month" type="button">By month</button>
@@ -45,6 +45,7 @@
   </section>
   <section class="entries" aria-label="Expenses">
     <div class="entries-head">
+      <button id="toggle-summary" type="button" aria-controls="overview" aria-expanded="false">Show summary</button>
       <label class="sr" for="search">Search expenses</label>
       <input id="search" type="search" placeholder="Search">
       <label class="sr" for="sort">Sort days</label>
