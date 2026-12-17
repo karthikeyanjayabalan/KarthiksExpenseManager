@@ -123,6 +123,22 @@ export function put(records, record, now = Date.now()) {
 }
 
 // Returns integer cents, or null when the text is not a clear positive amount.
+// The Amount column filter: "50" (exactly), ">50", ">=50", "<20", "<=20" or "10-30" (inclusive).
+// Returns a test for cents, null when the filter is empty, or false when it can't be read.
+export function amountFilter(text) {
+  const s = text.replace(/\s+/g, '');
+  if (!s) return null;
+  const range = s.match(/^([^-]+)-([^-]+)$/);
+  if (range) {
+    const [lo, hi] = [parseAmount(range[1]), parseAmount(range[2])];
+    return lo !== null && hi !== null && lo <= hi && (c => c >= lo && c <= hi);
+  }
+  const [, op = '=', num] = s.match(/^(>=|<=|>|<|=)?(.*)$/);
+  const n = parseAmount(num);
+  if (n === null) return false;
+  return { '=': c => c === n, '>': c => c > n, '>=': c => c >= n, '<': c => c < n, '<=': c => c <= n }[op];
+}
+
 export function parseAmount(text) {
   let s = text.trim();
   if (/^\d{1,3}(,\d{2,3})*,\d{3}(\.\d{1,2})?$/.test(s)) s = s.replaceAll(',', '');

@@ -104,6 +104,11 @@ main { padding: .5rem clamp(1rem, 2vw, 2rem) 2rem; display: grid; gap: 1.5rem; }
 .expense-table .date { white-space: nowrap; }
 .expense-table .note { overflow-wrap: anywhere; min-width: 8rem; color: var(--muted); }
 .day th, .day td { font-size: .9rem; font-weight: 600; color: var(--muted); background: var(--track); }
+.filters td { padding: .35rem; background: var(--surface); }
+.filters input, .filters select { width: 100%; min-width: 4.5rem; min-height: 36px; padding: .25rem .45rem; font-size: .85rem; }
+.filters input[aria-invalid=true] { border-color: var(--bad); }
+.expense-table td.empty { text-align: center; padding: 2.5rem 1rem; }
+#clear-filters { margin-top: .6rem; }
 .entry { cursor: pointer; }
 .entry:hover, .entry:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .entry:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -145,5 +150,5 @@ dialog .check input { width: 20px; min-height: 20px; margin: 0; accent-color: va
   .bar, .fill { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .cat-bar .bar-name::before { content: none; }
   .subs { background: none; }
-  .todo-group { display: none; }
+  .todo-group, .filters, #clear-filters { display: none !important; }
 }

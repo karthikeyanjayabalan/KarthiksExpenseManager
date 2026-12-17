@@ -52,7 +52,21 @@
       <select id="sort"></select>
       <button id="add" class="primary" type="button">Add expense</button>
     </div>
-    <div id="list"></div>
+    <button id="clear-filters" type="button" hidden>Clear column filters</button>
+    <div class="table-wrap">
+      <table id="list" class="expense-table">
+        <thead>
+          <tr><th scope="col" class="date">Date</th><th scope="col">Category</th><th scope="col">Subcategory</th><th scope="col" class="note">Notes</th><th scope="col" class="amount">Amount</th></tr>
+          <tr class="filters">
+            <td><label class="sr" for="f-date">Filter by date</label><input id="f-date" type="search" placeholder="Filter" autocomplete="off"></td>
+            <td><label class="sr" for="f-category">Filter by category</label><select id="f-category"></select></td>
+            <td><label class="sr" for="f-sub">Filter by subcategory</label><select id="f-sub"></select></td>
+            <td><label class="sr" for="f-note">Filter by notes</label><input id="f-note" type="search" placeholder="Filter" autocomplete="off"></td>
+            <td><label class="sr" for="f-amount">Filter by amount, for example 50, &gt;50, &lt;20 or 10-30</label><input id="f-amount" type="search" placeholder="&gt;50, 10-30" autocomplete="off" title="50, &gt;50, &lt;20 or 10-30"></td>
+          </tr>
+        </thead>
+      </table>
+    </div>
   </section>
   <section id="dashboard" class="dashboard" aria-label="Dashboard" hidden>
     <div id="tiles" class="tiles"></div>

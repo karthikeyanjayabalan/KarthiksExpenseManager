@@ -167,3 +167,18 @@ test('by category: categories A to Z, then subcategory, then newest first', () =
   assert.deepEqual(groups.map(g => [g.category, g.cents]), [['Car', 3200], ['Utility', 500]]);
   assert.deepEqual(groups[0].items.map(x => `${x.sub} ${x.date}`), ['Darb 2026-11-20', 'Petrol 2026-12-09', 'Petrol 2026-12-01']);
 });
+
+test('amount column filter', async () => {
+  const { amountFilter } = await import('../js/core.js');
+  const pass = (f, cents) => cents.filter(amountFilter(f));
+  const all = [999, 1000, 2000, 3000, 5000];
+  assert.equal(amountFilter('  '), null);
+  assert.deepEqual(pass('20', all), [2000]);
+  assert.deepEqual(pass('> 20', all), [3000, 5000]);
+  assert.deepEqual(pass('>=20', all), [2000, 3000, 5000]);
+  assert.deepEqual(pass('<10', all), [999]);
+  assert.deepEqual(pass('<=10', all), [999, 1000]);
+  assert.deepEqual(pass('10-30', all), [1000, 2000, 3000]);
+  assert.deepEqual(pass('9.99', all), [999]);
+  for (const bad of ['abc', '>', '30-10', '1-2-3', '>>5']) assert.equal(amountFilter(bad), false, bad);
+});

@@ -1,4 +1,4 @@
-import { breakdown, breakdownCsv, categoryId, categoryList, DAY_SORTS, groupDays, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, subId, subList, toCsv } from './core.js';
+import { amountFilter, breakdown, breakdownCsv, categoryId, categoryList, DAY_SORTS, groupDays, merge, monthlyId, parseAmount, parseData, put, serialize, stillToAdd, subId, subList, toCsv } from './core.js';
 import { checkRepo, syncOnce } from './sync.js';
 
 const DATA_KEY = 'karthik-expenses:data';
@@ -80,6 +80,35 @@ function entryRow(e) {
 function todoRow(item) {
   return tableRow('entry todo', [['date', ''], ['', item.category], ['', item.sub || ''], ['note', 'Not added yet'], ['amount', money(0)]],
     () => openExpense(null, { ...item, date: `${month}-01` }));
+}
+
+// Column filters. Choices list what the current period holds, plus a still-selected value that is no longer there.
+const ANY = '\u0000any', NONE = '\u0000none';
+function fillChoices(select, names, allLabel) {
+  const keep = select.value || ANY;
+  const values = [...new Set([...names, ...(keep === ANY ? [] : [keep])])].sort((a, b) => a.localeCompare(b));
+  select.replaceChildren(...[[ANY, allLabel], ...values.map(v => [v, v === NONE ? '(None)' : v])]
+    .map(([value, text]) => Object.assign(document.createElement('option'), { value, text })));
+  select.value = keep;
+}
+function columnFilters(items) {
+  fillChoices($('#f-category'), items.map(e => e.category), 'All');
+  const cat = $('#f-category').value;
+  fillChoices($('#f-sub'), items.filter(e => cat === ANY || e.category === cat).map(e => e.sub || NONE), 'All');
+  const sub = $('#f-sub').value;
+  const date = $('#f-date').value.trim().toLowerCase();
+  const note = $('#f-note').value.trim().toLowerCase();
+  const amount = amountFilter($('#f-amount').value);
+  $('#f-amount').setAttribute('aria-invalid', amount === false);
+  const active = cat !== ANY || sub !== ANY || date || note || amount;
+  $('#clear-filters').hidden = !active && amount !== false;
+  const byName = x => (cat === ANY || x.category === cat) && (sub === ANY || (x.sub || NONE) === sub);
+  return {
+    expense: e => byName(e) && (!amount || amount(e.cents)) && (!note || (e.note ?? '').toLowerCase().includes(note))
+      && (!date || [e.date, shortDate(e.date), dayName(e.date)].some(d => d.toLowerCase().includes(date))),
+    // Still-to-add rows have no date, note or amount yet, so those filters hide them.
+    todo: t => byName(t) && !date && !note && !amount,
+  };
 }
 
 // A heading row for a group of rows (a day, a category, or the still-to-add list) with its total.
@@ -220,18 +249,19 @@ function render() {
   if (!cats.length) $('#categories').append(el('p', 'muted', 'Nothing spent yet.'));
 
   const q = $('#search').value.trim().toLowerCase();
-  const days = groupDays(items.filter(e => `${e.note} ${e.category} ${e.sub ?? ''}`.toLowerCase().includes(q)), $('#sort').value);
+  const keep = columnFilters(items);
+  const days = groupDays(items.filter(e => keep.expense(e) && `${e.note} ${e.category} ${e.sub ?? ''}`.toLowerCase().includes(q)), $('#sort').value);
   const todo = showAll ? [] : stillToAdd(records, month, localDate().slice(0, 7))
-    .filter(t => `${t.category} ${t.sub}`.toLowerCase().includes(q));
+    .filter(t => keep.todo(t) && `${t.category} ${t.sub}`.toLowerCase().includes(q));
   const groups = days.map(group => el('tbody', '', groupRow(group.category ?? dayName(group.date), money(group.cents)), ...group.items.map(entryRow)));
   if (todo.length) groups.unshift(el('tbody', 'todo-group', groupRow('Still to add this month', `${todo.length} left`), ...todo.map(todoRow)));
   if (!groups.length) {
-    $('#list').replaceChildren(el('p', 'empty', q ? 'No matching expenses.' : 'No expenses here yet. Select Add expense to record one.'));
-    return;
+    const cell = el('td', 'empty', items.length ? 'No matching expenses.' : 'No expenses here yet. Select Add expense to record one.');
+    cell.colSpan = 5;
+    groups.push(el('tbody', '', el('tr', '', cell)));
   }
-  const head = el('thead', '', el('tr', '', ...[['date', 'Date'], ['', 'Category'], ['', 'Subcategory'], ['note', 'Notes'], ['amount', 'Amount']]
-    .map(([cls, text]) => Object.assign(el('th', cls, text), { scope: 'col' }))));
-  $('#list').replaceChildren(el('div', 'table-wrap', el('table', 'expense-table', head, ...groups)));
+  $('#list').querySelectorAll('tbody').forEach(b => b.remove());
+  $('#list').append(...groups);
 }
 
 function shiftMonth(by) {
@@ -242,6 +272,14 @@ function shiftMonth(by) {
 $('#prev').onclick = () => shiftMonth(-1);
 $('#next').onclick = () => shiftMonth(1);
 $('#search').oninput = render;
+for (const id of ['#f-date', '#f-note', '#f-amount']) $(id).oninput = render;
+$('#f-category').onchange = () => { $('#f-sub').value = ANY; render(); };
+$('#f-sub').onchange = render;
+$('#clear-filters').onclick = () => {
+  for (const id of ['#f-date', '#f-note', '#f-amount']) $(id).value = '';
+  $('#f-category').value = $('#f-sub').value = ANY;
+  render();
+};
 $('#toggle-summary').onclick = () => {
   localStorage.setItem(SUMMARY_KEY, localStorage.getItem(SUMMARY_KEY) === 'shown' ? 'hidden' : 'shown');
   render();
